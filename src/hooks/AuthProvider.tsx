@@ -37,6 +37,10 @@ const AuthContext = createContext<AuthValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
+  // Só sabemos se há sessão depois que getSession() responde. Marcar
+  // ready antes disso fazia o App redirecionar para /entrar e apagar
+  // a rota atual (#/missoes) a cada recarregamento.
+  const [sessionChecked, setSessionChecked] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [playerState, setPlayerState] = useState<PlayerState | null>(null)
@@ -61,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabaseConfigured) {
       setError(
-        'Variaveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY ausentes. Copie .env.example para .env.local.',
+        'Variáveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY ausentes. Copie .env.example para .env.local.',
       )
       setReady(true)
       return
@@ -70,12 +74,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true
 
     supabase.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session)
+      if (!alive) return
+      setSession(data.session)
+      setSessionChecked(true)
     })
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!alive) return
       setSession(next)
+      setSessionChecked(true)
       if (!next) {
         loadedFor.current = null
         setProfile(null)
@@ -94,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const user = session?.user
     if (!user) {
-      setReady(true)
+      if (sessionChecked) setReady(true)
       return
     }
     if (loadedFor.current === user.id) return
@@ -116,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError(
           e instanceof Error
             ? e.message
-            : 'Nao foi possivel carregar seu progresso.',
+            : 'Não foi possível carregar seu progresso.',
         )
       })
       .finally(() => {
@@ -126,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false
     }
-  }, [session, attempt])
+  }, [session, attempt, sessionChecked])
 
   useEffect(() => {
     if (!supabaseConfigured || !uid) return

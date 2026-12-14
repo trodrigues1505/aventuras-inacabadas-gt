@@ -15,9 +15,10 @@ import {
   type AdminSnapshot,
 } from '../services/adminService'
 import { PRIORITY_LABEL } from '../data/gameConfig'
+import { biomeIcon } from '../services/worldService'
 import type { PlayerState, Profile } from '../types/database'
 
-const EMPTY: AdminSnapshot = { profiles: [], states: [], worlds: [], missions: [] }
+const EMPTY: AdminSnapshot = { profiles: [], states: [], worlds: [], playerWorlds: [], missions: [] }
 
 type Editing = { profile: Profile; state: PlayerState | null }
 
@@ -52,7 +53,7 @@ export default function Admin() {
       return {
         profile: p,
         state: states.get(p.user_id) ?? null,
-        worlds: snap.worlds.filter((w) => w.user_id === p.user_id).length,
+        worlds: snap.playerWorlds.filter((w) => w.player_id === p.user_id).length,
         total: mine.length,
         done: mine.filter((m) => m.status === 'done').length,
       }
@@ -64,7 +65,12 @@ export default function Admin() {
     [snap.profiles],
   )
   const worldNames = useMemo(
-    () => new Map(snap.worlds.map((w) => [w.id, `${w.icon} ${w.name}`])),
+    // O catálogo fixo não tem `icon` (tem `biome`): montar com w.icon
+    // imprimia "undefined" antes do nome de cada planeta.
+    () =>
+      new Map(
+        snap.worlds.map((w) => [w.id, `${biomeIcon(w.biome)} ${w.name ?? '—'}`]),
+      ),
     [snap.worlds],
   )
 
@@ -102,10 +108,10 @@ export default function Admin() {
           ? s.states.map((x) => (x.user_id === uid ? state : x))
           : s.states,
       }))
-      toast('success', 'Usuario atualizado.')
+      toast('success', 'Usuário atualizado.')
       setEditing(null)
     } catch (e) {
-      toast('error', e instanceof Error ? e.message : 'Nao foi possivel salvar.')
+      toast('error', e instanceof Error ? e.message : 'Não foi possível salvar.')
     } finally {
       setBusy(false)
     }
@@ -114,30 +120,30 @@ export default function Admin() {
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-8 md:px-10 md:py-12">
       <SectionHeader
-        title="Painel"
-        note="Visao geral de todos os tripulantes registrados."
+        title="Painel administrativo"
+        note="Visão geral de todos os tripulantes registrados. Área restrita ao administrador."
       />
 
       <div className="rise mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile icon={Users} label="Tripulantes" value={snap.profiles.length} />
-        <Tile icon={Globe2} label="Planetas" value={snap.worlds.length} />
-        <Tile icon={Radar} label="Missoes" value={snap.missions.length} />
+        <Tile icon={Globe2} label="Planetas colonizados" value={snap.playerWorlds.length} />
+        <Tile icon={Radar} label="Missões" value={snap.missions.length} />
         <Tile
           icon={Coins}
-          label="Concluidas"
+          label="Concluídas"
           value={snap.missions.filter((m) => m.status === 'done').length}
         />
       </div>
 
       <div
         role="tablist"
-        aria-label="Secao do painel"
+        aria-label="Seção do painel"
         className="mb-5 flex gap-0.5 rounded-[10px] bg-raised p-1"
       >
         {(
           [
             ['users', 'Tripulantes'],
-            ['missions', 'Missoes globais'],
+            ['missions', 'Missões globais'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -162,7 +168,7 @@ export default function Admin() {
             <EmptyState
               icon={ShieldAlert}
               title="Nenhum tripulante"
-              note="Assim que alguem entrar pela primeira vez, aparece aqui."
+              note="Assim que alguém entrar pela primeira vez, aparece aqui."
             />
           ) : (
             <ul className="divide-y divide-line">
@@ -179,7 +185,7 @@ export default function Admin() {
                     </p>
                     <p className="text-[12px] text-faint">
                       autonomia {state?.level ?? 1} · {worlds}{' '}
-                      {worlds === 1 ? 'planeta' : 'planetas'} · {done}/{total} missoes
+                      {worlds === 1 ? 'planeta' : 'planetas'} · {done}/{total} missões
                     </p>
                   </div>
                   <Badge tone="ember">
@@ -200,15 +206,15 @@ export default function Admin() {
         ) : snap.missions.length === 0 ? (
           <EmptyState
             icon={Radar}
-            title="Nenhuma missao registrada"
-            note="As missoes de todos os tripulantes aparecem nesta lista."
+            title="Nenhuma missão registrada"
+            note="As missões de todos os tripulantes aparecem nesta lista."
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px] border-collapse">
               <thead>
                 <tr className="border-b border-line bg-raised">
-                  {['Missao', 'Tripulante', 'Planeta', 'Prioridade', 'Estado'].map(
+                  {['Missão', 'Tripulante', 'Planeta', 'Prioridade', 'Estado'].map(
                     (h) => (
                       <th
                         key={h}
@@ -240,7 +246,7 @@ export default function Admin() {
                     </td>
                     <td className="px-4 py-2.5">
                       <Badge tone={m.status === 'done' ? 'good' : 'neutral'}>
-                        {m.status === 'done' ? 'Concluida' : 'Aberta'}
+                        {m.status === 'done' ? 'Concluída' : 'Aberta'}
                       </Badge>
                     </td>
                   </tr>
@@ -320,7 +326,7 @@ function UserForm({
             />
           )}
         </Field>
-        <Field label="Dados">
+        <Field label="XP">
           {(id) => (
             <Input
               id={id}
@@ -331,7 +337,7 @@ function UserForm({
             />
           )}
         </Field>
-        <Field label="Creditos">
+        <Field label="Créditos">
           {(id) => (
             <Input
               id={id}

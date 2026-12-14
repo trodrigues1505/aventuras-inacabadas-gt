@@ -267,9 +267,9 @@ export default function AppShell() {
       </aside>
 
       {/* ── Área de conteúdo ────────────────────── */}
-      <div className="flex flex-col pb-24 md:flex-1 md:overflow-hidden md:pb-0">
+      <div className="flex min-h-0 flex-col pb-24 md:flex-1 md:overflow-hidden md:pb-0">
         {!isGalaxy && <PageHeader pathname={location.pathname} />}
-        <div className="flex-1 md:overflow-auto">
+        <div className="min-h-0 flex-1 md:overflow-auto">
           <Outlet />
         </div>
       </div>

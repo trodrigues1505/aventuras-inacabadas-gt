@@ -140,13 +140,19 @@ function applyPlanetBonus(
 
 // ─── Atualizar contadores do planeta ──────────────────────────────
 
-async function incrementPlanetCounter(
+/**
+ * Ajusta um contador do planeta por delta (+1/−1), nunca abaixo de 0.
+ * Os contadores gravados são só um espelho: a exibição (Planetas/Galáxia)
+ * deriva os números das missões, então um contador dessincronizado aqui
+ * não volta a mostrar "7 missões / 19 concluídas".
+ */
+async function adjustPlanetCounter(
   worldId: string | null,
   playerId: string,
   field: 'missions_total' | 'missions_won',
+  delta: number,
 ): Promise<void> {
-  if (!worldId) return
-  // Busca o registro atual
+  if (!worldId || delta === 0) return
   const { data } = await supabase
     .from('player_worlds')
     .select(field)
@@ -156,9 +162,174 @@ async function incrementPlanetCounter(
   if (!data) return
   const current = ((data as Record<string, number>)[field] ?? 0)
   await (supabase.from('player_worlds') as any)
-    .update({ [field]: current + 1 })
+    .update({ [field]: Math.max(0, current + delta) })
     .eq('world_id', worldId)
     .eq('player_id', playerId)
+}
+
+
+// ─── Cálculo único de recompensa ──────────────────────────────────
+// Prévia (modal) e pagamento (conclusão) usam ESTA função. Antes cada
+// um calculava por conta própria e divergiam: a prévia prometia
+// +30 XP/+35 e a conclusão pagava +38 XP/+35 créditos/+16 dados,
+// sem explicar os bônus de tripulante e planeta.
+
+export type RewardLine = { label: string; detail: string }
+export type MissionReward = {
+  xp: number
+  credits: number
+  resourceKey: 'suprimentos' | 'dados' | 'pulsos'
+  resourceAmount: number
+  crewNote: string | null
+  planetNote: string | null
+  lines: RewardLine[]
+}
+
+const RESOURCE_LABEL: Record<MissionReward['resourceKey'], string> = {
+  suprimentos: 'Suprimentos',
+  dados: 'Dados',
+  pulsos: 'Pulsos',
+}
+
+export function computeMissionReward(args: {
+  mission: Pick<Mission, 'id' | 'priority' | 'type' | 'due_date' | 'estimated_minutes' | 'recurrence' | 'world_id'>
+  crewId: string | null
+  traitKey: string | null
+  planetAffected: boolean
+  allMissions: Mission[]
+  hoje?: string
+}): MissionReward {
+  const { mission, crewId, traitKey, planetAffected, allMissions } = args
+  const hoje = args.hoje ?? localDateISO()
+  const lines: RewardLine[] = []
+
+  const baseXp = XP_BY_PRIORITY[mission.priority] ?? 10
+  const baseCredits = CREDITS_BY_PRIORITY[mission.priority] ?? 10
+  lines.push({ label: 'Base', detail: `+${baseXp} XP · +${baseCredits} créditos` })
+
+  const onTime = mission.due_date ? mission.due_date >= hoje : false
+  const onTimeXp = onTime ? XP_ON_TIME_BONUS : 0
+  const onTimeCredits = onTime ? CREDITS_ON_TIME_BONUS : 0
+  if (onTime) {
+    lines.push({
+      label: 'Dentro do prazo',
+      detail: `+${onTimeXp} XP · +${onTimeCredits} créditos · +2 de recurso`,
+    })
+  }
+
+  const bonus = applyBonus(
+    crewId,
+    mission as Mission,
+    baseXp + onTimeXp,
+    baseCredits + onTimeCredits,
+    allMissions,
+  )
+  if (bonus.xp || bonus.credits) {
+    const parts = [
+      bonus.xp ? `+${bonus.xp} XP` : null,
+      bonus.credits ? `+${bonus.credits} créditos` : null,
+    ].filter(Boolean)
+    lines.push({ label: 'Tripulante ativo', detail: parts.join(' · ') })
+  }
+
+  const planetBonus = applyPlanetBonus(traitKey, mission as Mission, hoje, allMissions)
+  if (planetBonus.xp || planetBonus.credits) {
+    const parts = [
+      planetBonus.xp ? `+${planetBonus.xp} XP` : null,
+      planetBonus.credits ? `+${planetBonus.credits} créditos` : null,
+    ].filter(Boolean)
+    lines.push({ label: 'Traço do planeta', detail: parts.join(' · ') })
+  }
+
+  const grossXp = baseXp + onTimeXp + bonus.xp + planetBonus.xp
+  const credits = baseCredits + onTimeCredits + bonus.credits + planetBonus.credits
+  const xp = planetAffected
+    ? Math.round(grossXp * (1 - EXPEDITION_CONFIG.planetAffectedXpPenalty))
+    : grossXp
+  if (planetAffected && xp !== grossXp) {
+    lines.push({ label: 'Planeta afetado (−15% de XP)', detail: `${xp - grossXp} XP` })
+  }
+
+  const missionType: MissionType = mission.type ?? 'operacao'
+  const resourceKey = MISSION_TYPE_RESOURCE[missionType]
+  const resourceAmount =
+    RESOURCE_BY_TYPE_PRIORITY[missionType][mission.priority] + (onTime ? 2 : 0)
+  lines.push({
+    label: RESOURCE_LABEL[resourceKey],
+    detail: `+${resourceAmount} ${RESOURCE_LABEL[resourceKey].toLowerCase()}`,
+  })
+
+  return {
+    xp,
+    credits,
+    resourceKey,
+    resourceAmount,
+    crewNote: bonus.note,
+    planetNote: planetAffected
+      ? [planetBonus.note, 'Planeta afetado: −15% de XP por enquanto.'].filter(Boolean).join(' · ')
+      : planetBonus.note,
+    lines,
+  }
+}
+
+/**
+ * Reverte exatamente a recompensa registrada na missão (migration 002)
+ * do estado do jogador, incluindo descer de nível se o XP revertido
+ * cruzar o limiar. Créditos/recurso já gastos não vão abaixo de 0.
+ * Missão sem registro (concluída antes da migration) não reverte nada:
+ * estimar o valor tiraria XP errado do jogador.
+ */
+function revertReward(state: PlayerState, mission: Mission): PlayerState {
+  const xpBack = mission.reward_xp ?? 0
+  const creditsBack = mission.reward_credits ?? 0
+  const resourceKey = mission.reward_resource ?? null
+  const resourceBack = mission.reward_resource_amount ?? 0
+  if (!mission.reward_granted_at || (xpBack === 0 && creditsBack === 0 && resourceBack === 0)) {
+    return state
+  }
+  let level = state.level
+  let xp = state.xp - xpBack
+  while (xp < 0 && level > 1) {
+    level -= 1
+    xp += getXpRequiredForLevel(level)
+  }
+  if (xp < 0) xp = 0
+  const next: PlayerState = {
+    ...state,
+    level,
+    xp,
+    currency: Math.max(0, state.currency - creditsBack),
+  }
+  if (resourceKey && resourceBack > 0) {
+    const bag = next as unknown as Record<string, number>
+    bag[resourceKey] = Math.max(0, (bag[resourceKey] ?? 0) - resourceBack)
+  }
+  return next
+}
+
+async function persistPlayerState(state: PlayerState): Promise<PlayerState> {
+  const { data, error } = await (supabase.from('player_state') as any)
+    .update({
+      xp: state.xp,
+      level: state.level,
+      currency: state.currency,
+      suprimentos: state.suprimentos,
+      dados: state.dados,
+      pulsos: state.pulsos,
+    })
+    .eq('user_id', state.user_id)
+    .select()
+    .single()
+  if (error) throw error
+  return data as PlayerState
+}
+
+const REWARD_CLEAR = {
+  reward_xp: null,
+  reward_credits: null,
+  reward_resource: null,
+  reward_resource_amount: null,
+  reward_granted_at: null,
 }
 
 // ─── Missões ─────────────────────────────────────────────────────
@@ -186,7 +357,7 @@ export async function createMission(
     .single()
   if (error) throw error
   // Incrementar contador de missões do planeta
-  await incrementPlanetCounter(draft.world_id, userId, 'missions_total')
+  await adjustPlanetCounter(draft.world_id, userId, 'missions_total', 1)
   return data as Mission
 }
 
@@ -209,9 +380,25 @@ export async function updateMission(
   return data as Mission
 }
 
-export async function deleteMission(id: string): Promise<void> {
-  const { error } = await supabase.from('missions').delete().eq('id', id)
+/**
+ * Exclui a missão revertendo a recompensa registrada, se houver —
+ * excluir não pode ser um jeito de ficar com o XP de uma missão que
+ * deixou de existir. Devolve o estado do jogador já persistido (ou o
+ * mesmo estado, se não havia nada a reverter).
+ */
+export async function deleteMission(
+  mission: Mission,
+  state: PlayerState | null,
+): Promise<PlayerState | null> {
+  const { error } = await supabase.from('missions').delete().eq('id', mission.id)
   if (error) throw error
+  await adjustPlanetCounter(mission.world_id, mission.user_id, 'missions_total', -1)
+  if (mission.status === 'done') {
+    await adjustPlanetCounter(mission.world_id, mission.user_id, 'missions_won', -1)
+  }
+  if (!state) return null
+  const reverted = revertReward(state, mission)
+  return reverted === state ? state : persistPlayerState(reverted)
 }
 
 // ─── Conclusão / reabertura ───────────────────────────────────────
@@ -235,23 +422,38 @@ export async function toggleMission(
   state: PlayerState,
   allMissions: Mission[],
 ): Promise<CompletionResult> {
-  // 3 casos possíveis:
-  // A) status === 'done'            → reabre (volta para open)
-  // B) status !== 'done' && !completed_at → arquiva COM bônus (primeira vez)
-  // C) status !== 'done' && completed_at  → arquiva SEM bônus (já ganhou antes)
-
+  // Reabrir: reverte exatamente a recompensa registrada na conclusão
+  // e limpa o registro, para concluir de novo conceder de novo —
+  // concluir → reabrir → concluir tem ganho líquido zero, sem farm
+  // e sem punir quem reabriu por engano. completed_at fica como
+  // histórico (e impede gerar outra recorrência a cada ciclo).
   if (mission.status === 'done') {
-    // Caso A: reabre — preserva completed_at como histórico permanente
-    const { data, error } = await supabase
-      .from('missions')
-      .update({ status: 'open' })
-      .eq('id', mission.id)
-      .select()
-      .single()
-    if (error) throw error
+    const reverted = revertReward(state, mission)
+    const [missionResult, nextState] = await Promise.all([
+      (supabase.from('missions') as any)
+        .update({ status: 'open', ...REWARD_CLEAR })
+        .eq('id', mission.id)
+        .select()
+        .single(),
+      reverted === state ? Promise.resolve(state) : persistPlayerState(reverted),
+    ])
+    // Se as colunas da migration 002 ainda não existem, o update acima
+    // falha inteiro; tenta só o status para não travar a reabertura.
+    let missionData = missionResult.data as Mission | null
+    if (missionResult.error) {
+      const retry = await supabase
+        .from('missions')
+        .update({ status: 'open' })
+        .eq('id', mission.id)
+        .select()
+        .single()
+      if (retry.error) throw retry.error
+      missionData = retry.data as Mission
+    }
+    await adjustPlanetCounter(mission.world_id, state.user_id, 'missions_won', -1)
     return {
-      mission: data as Mission,
-      state,
+      mission: missionData as Mission,
+      state: nextState,
       xpGained: 0,
       creditsGained: 0,
       leveledUpTo: null,
@@ -262,45 +464,33 @@ export async function toggleMission(
     }
   }
 
-  // Caso B ou C — vai arquivar, mas bônus só se nunca foi concluída antes
-  const applyRewards = !mission.completed_at
+  // Concluir: concede só se ainda não há recompensa registrada para
+  // esta conclusão. Missões concluídas antes da migration 002 têm
+  // completed_at sem registro — para elas vale a regra antiga
+  // (não conceder de novo), senão reabrir+concluir viraria farm.
+  const legacyCompleted = Boolean(mission.completed_at) && !mission.reward_granted_at
+  const applyRewards = !legacyCompleted
 
-  // Recompensa base — só aplica se for a primeira vez que vai para done
   const hoje = localDateISO()
-  const baseXp       = applyRewards ? (XP_BY_PRIORITY[mission.priority] ?? 10)      : 0
-  const baseCredits  = applyRewards ? (CREDITS_BY_PRIORITY[mission.priority] ?? 10) : 0
-
-  // Bônus por prazo
-  const onTime       = applyRewards && mission.due_date ? mission.due_date >= hoje : false
-  const onTimeXp     = onTime ? XP_ON_TIME_BONUS    : 0
-  const onTimeCredits = onTime ? CREDITS_ON_TIME_BONUS : 0
-
-  // Bônus do tripulante (só se applyRewards)
-  const bonus = applyRewards
-    ? applyBonus(state.crew_id, mission, baseXp + onTimeXp, baseCredits + onTimeCredits, allMissions)
-    : { xp: 0, credits: 0, note: null }
-
-  // Bônus do planeta (só se applyRewards)
-  const traitKey    = applyRewards ? await fetchPlanetTraitKey(mission.world_id) : null
-  const planetBonus = applyRewards ? applyPlanetBonus(traitKey, mission, hoje, allMissions) : { xp: 0, credits: 0, note: null }
-
-  const grossXp       = baseXp + onTimeXp + bonus.xp + planetBonus.xp
-  const creditsGained = baseCredits + onTimeCredits + bonus.credits + planetBonus.credits
-
-  // Fase 6 — planeta afetado por expedição falha: −15% de XP (só o XP).
-  const affected = applyRewards && grossXp > 0
+  const traitKey = applyRewards ? await fetchPlanetTraitKey(mission.world_id) : null
+  const affected = applyRewards
     ? await isPlanetAffected(mission.world_id, state.user_id)
     : false
-  const xpGained = affected
-    ? Math.round(grossXp * (1 - EXPEDITION_CONFIG.planetAffectedXpPenalty))
-    : grossXp
+  const reward = applyRewards
+    ? computeMissionReward({
+        mission,
+        crewId: state.crew_id,
+        traitKey,
+        planetAffected: affected,
+        allMissions,
+        hoje,
+      })
+    : null
 
-  // Recursos gerados (só se applyRewards)
-  const missionType: MissionType = (mission as Mission & { type?: MissionType }).type ?? 'operacao'
-  const resourceKey    = MISSION_TYPE_RESOURCE[missionType]
-  const baseResource   = applyRewards ? RESOURCE_BY_TYPE_PRIORITY[missionType][mission.priority] : 0
-  const resourceBonus  = onTime ? 2 : 0
-  const resourceGained = baseResource + resourceBonus
+  const xpGained = reward?.xp ?? 0
+  const creditsGained = reward?.credits ?? 0
+  const resourceKey = reward?.resourceKey ?? MISSION_TYPE_RESOURCE[mission.type ?? 'operacao']
+  const resourceGained = reward?.resourceAmount ?? 0
 
   // Level up (só se xpGained > 0)
   let newXp = state.xp + xpGained
@@ -315,14 +505,15 @@ export async function toggleMission(
     }
   }
 
+  const completedAt = mission.completed_at ?? new Date().toISOString()
   const [missionResult, stateResult] = await Promise.all([
     supabase
       .from('missions')
-      .update({ status: 'done', completed_at: new Date().toISOString() })
+      .update({ status: 'done', completed_at: completedAt })
       .eq('id', mission.id)
       .select()
       .single(),
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (supabase.from('player_state') as any)
       .update({
         xp: newXp,
@@ -338,29 +529,41 @@ export async function toggleMission(
   if (missionResult.error) throw missionResult.error
   if (stateResult.error) throw stateResult.error
 
-  // Se missão é recorrente, cria a próxima automaticamente
-  if (mission.recurrence) {
+  // Registra o que foi concedido, para reverter exatamente ao
+  // reabrir/excluir. Separado do update principal: se a migration 002
+  // ainda não foi aplicada no Supabase, a conclusão continua valendo
+  // (só a reversão fica indisponível até a migration rodar).
+  let savedMission = missionResult.data as Mission
+  if (reward) {
+    const { data: recorded } = await (supabase.from('missions') as any)
+      .update({
+        reward_xp: reward.xp,
+        reward_credits: reward.credits,
+        reward_resource: reward.resourceKey,
+        reward_resource_amount: reward.resourceAmount,
+        reward_granted_at: new Date().toISOString(),
+      })
+      .eq('id', mission.id)
+      .select()
+      .single()
+    if (recorded) savedMission = recorded as Mission
+  }
+
+  // Recorrência: gera a próxima só na primeira conclusão da missão,
+  // não a cada ciclo de reabrir/concluir.
+  if (mission.recurrence && !mission.completed_at) {
     await spawnNextRecurrence(mission)
   }
 
-  // Incrementar contador de missões concluídas do planeta
-  await incrementPlanetCounter(mission.world_id, state.user_id, 'missions_won')
+  await adjustPlanetCounter(mission.world_id, state.user_id, 'missions_won', 1)
 
-  // Fase 4 — crescimento de atributo do tripulante ativo.
-  // Mesma regra de applyRewards: só cresce na primeira vez que a
-  // missão vai para 'done' (não em reaberturas nem em re-conclusões
-  // já registradas em completed_at). Em missões comuns do Kanban só
-  // o atributo PRINCIPAL do tripulante ativo ganha XP, sempre a 100%
-  // — a variação secundário/terciário é para desafios narrativos e
-  // desafios de bordo (Fase 6). Lá o crescimento acontece no servidor
-  // (roll_expedition_node / roll_bridge_challenge), com o papel de cada
-  // atributo na ficha de cada tripulante.
+  // Crescimento de atributo: só na primeira conclusão da missão
+  // (completed_at ainda vazio), para reabrir/concluir não farmar
+  // atributo — não há como reverter crescimento via RPC.
   let attributeLevelUp: CompletionResult['attributeLevelUp'] = null
-  if (applyRewards && state.crew_id) {
+  if (applyRewards && !mission.completed_at && state.crew_id) {
     const activeCrew = findCrew(state.crew_id)
     if (activeCrew) {
-      // Não deixa uma falha aqui derrubar a conclusão da missão, que
-      // já foi gravada com sucesso acima — só registra no console.
       try {
         const result = await growCrewAttribute(
           state.user_id,
@@ -382,16 +585,14 @@ export async function toggleMission(
   }
 
   return {
-    mission: missionResult.data as Mission,
+    mission: savedMission,
     state: stateResult.data as PlayerState,
     xpGained,
     creditsGained,
     leveledUpTo,
-    crewNote: bonus.note,
-    crewId: bonus.note ? state.crew_id : null,  // só passa portrait se teve bônus
-    planetNote: affected
-      ? [planetBonus.note, 'Planeta afetado: −15% de XP por enquanto.'].filter(Boolean).join(' · ')
-      : planetBonus.note,
+    crewNote: reward?.crewNote ?? null,
+    crewId: reward?.crewNote ? state.crew_id : null,
+    planetNote: reward?.planetNote ?? null,
     attributeLevelUp,
   }
 }
@@ -424,6 +625,7 @@ async function spawnNextRecurrence(mission: Mission): Promise<void> {
     recurrence_days: mission.recurrence_days,
     depends_on: null,
   })
+  await adjustPlanetCounter(mission.world_id, mission.user_id, 'missions_total', 1)
 }
 
 // ─── Subtarefas ───────────────────────────────────────────────────

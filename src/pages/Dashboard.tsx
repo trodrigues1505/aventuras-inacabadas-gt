@@ -31,6 +31,8 @@ export default function Dashboard() {
         (m) => m.completed_at && new Date(m.completed_at).toDateString() === today,
       ).length,
       rate: missions.length ? Math.round((done.length / missions.length) * 100) : null,
+      doneCount: done.length,
+      total: missions.length,
     }
   }, [missions])
 
@@ -92,7 +94,7 @@ export default function Dashboard() {
         <StatCard icon={Globe2}     label="Planetas"  value={worlds.length}                                note="mapeados" />
         <StatCard icon={Radar}      label="Em aberto" value={stats.open}                                   note="missões ativas" />
         <StatCard icon={Target}     label="Hoje"      value={stats.today}                                  note="concluídas" />
-        <StatCard icon={TrendingUp} label="Conclusão" value={stats.rate === null ? '—' : `${stats.rate}%`} note="do registro total" />
+        <StatCard icon={TrendingUp} label="Conclusão" value={stats.rate === null ? '—' : `${stats.rate}%`} note={`${stats.doneCount} de ${stats.total} missões concluídas`} />
       </div>
 
       <div className="rise grid gap-5 lg:grid-cols-[1.4fr_1.1fr_0.9fr]" style={{ animationDelay: '120ms' }}>

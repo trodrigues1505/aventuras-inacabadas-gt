@@ -44,9 +44,10 @@ import {
   toggleMission,
   toggleSubtask,
   updateMission,
+  computeMissionReward,
   type MissionDraft,
 } from '../services/missionService'
-import { ACCENT, CREDITS_BY_PRIORITY, PRIORITY_LABEL, XP_BY_PRIORITY } from '../data/gameConfig'
+import { ACCENT, PRIORITY_LABEL } from '../data/gameConfig'
 import { ATTRIBUTE_LABEL } from '../data/crew'
 import { localDateISO } from '../lib/date'
 import type { Mission, MissionLink, MissionStatus, MissionType, Priority, Recurrence, Subtask, Tag as TagType, World } from '../types/database'
@@ -204,7 +205,8 @@ export default function Missions() {
     if (!removing) return
     setBusy(true)
     try {
-      await deleteMission(removing.id)
+      const nextState = await deleteMission(removing, playerState)
+      if (nextState) applyPlayerState(nextState)
       dropMission(removing.id)
       toast('info', 'Missão excluída.')
       setRemoving(null)
@@ -242,7 +244,7 @@ export default function Missions() {
   const noWorlds = worlds.length === 0
 
   return (
-    <main className="flex h-[calc(100dvh-0px)] flex-col">
+    <main className="flex h-full min-h-0 flex-col">
       {/* ── Filtros ──────────────────────────────────────── */}
       <div className="mb-4 flex items-center gap-3 px-5 pt-4 md:px-10">
         {worlds.length > 0 && (
@@ -274,7 +276,7 @@ export default function Missions() {
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-x-auto">
-          <div className="flex h-full gap-3" style={{ minWidth: 'max(100%, 900px)' }}>
+          <div className="flex h-full gap-3" style={{ minWidth: 'max(100%, 780px)' }}>
 
             {/* ── Colunas fixas ── */}
             {colOrder.map((colKey) => {
@@ -289,7 +291,7 @@ export default function Missions() {
                   className={`flex flex-col transition-all duration-300 ease-in-out ${
                     isExpanded  ? 'flex-[3] min-w-[360px]' :
                     isCollapsed ? 'w-12 min-w-[48px] shrink-0' :
-                                  'flex-1 min-w-[200px]'
+                                  'flex-1 min-w-[176px]'
                   }`}
                   onDragOver={(e) => {
                     if (dragColRef.current && dragColRef.current !== col.key) { e.preventDefault(); return }
@@ -368,16 +370,16 @@ export default function Missions() {
                         </span>
                       </div>
                     ) : (
-                      <div className="relative h-[72px] overflow-hidden">
+                      <div className="relative h-[64px] overflow-hidden">
                         <img src={col.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" aria-hidden />
                         <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.6) 0%, transparent 100%)' }} />
                         <div className="absolute bottom-0 left-0 flex w-full items-end justify-between px-3 pb-2">
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span className={`size-2 rounded-full ${col.dot}`} aria-hidden />
-                              <h2 className="text-[13px] font-semibold text-white">{col.label}</h2>
+                              <h2 className="truncate text-[13px] font-semibold text-white">{col.label}</h2>
                             </div>
-                            <p className="text-[10px] text-white/55">{col.sub}</p>
+                            <p className="max-w-[150px] truncate text-[10px] text-white/55">{col.sub}</p>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] tabular-nums text-white backdrop-blur-sm">{cards.length}</span>
@@ -439,7 +441,7 @@ export default function Missions() {
                   className={`flex flex-col transition-all duration-300 ease-in-out ${
                     isExpanded  ? 'flex-[3] min-w-[360px]' :
                     isCollapsed ? 'w-12 min-w-[48px] shrink-0' :
-                                  'flex-1 min-w-[200px]'
+                                  'flex-1 min-w-[176px]'
                   }`}
                   onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move' }}
                   onDrop={async (e) => {
@@ -469,14 +471,14 @@ export default function Missions() {
                         </span>
                       </div>
                     ) : (
-                      <div className="relative h-[72px] overflow-hidden">
+                      <div className="relative h-[64px] overflow-hidden">
                         <img src={imgSrc(cc.img_key)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" aria-hidden />
                         <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.6) 0%, transparent 100%)' }} />
                         <div className="absolute bottom-0 left-0 flex w-full items-end justify-between px-3 pb-2">
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span className={`size-2 rounded-full ${cc.dot_color}`} aria-hidden />
-                              <h2 className="text-[13px] font-semibold text-white">{cc.label}</h2>
+                              <h2 className="truncate text-[13px] font-semibold text-white">{cc.label}</h2>
                             </div>
                             <p className="text-[10px] text-white/55">Coluna personalizada</p>
                           </div>
@@ -526,7 +528,7 @@ export default function Missions() {
             })}
 
             {/* ── Botão nova coluna ── */}
-            <div className="flex w-[200px] shrink-0 flex-col">
+            <div className="flex w-[168px] shrink-0 flex-col">
               {addingCol ? (
                 <div className="rounded-[12px] border border-line bg-surface p-3">
                   <input type="text" placeholder="Nome da coluna" value={newColName}
@@ -542,7 +544,7 @@ export default function Missions() {
                 </div>
               ) : (
                 <button type="button" onClick={() => setAddingCol(true)}
-                  className="flex h-[72px] w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-line text-[12px] text-faint transition-colors duration-150 hover:border-azure/40 hover:text-azure">
+                  className="flex h-[64px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border border-dashed border-line text-[12px] text-faint transition-colors duration-150 hover:border-azure/40 hover:text-azure">
                   <Plus size={14} aria-hidden />Nova coluna
                 </button>
               )}
@@ -562,6 +564,7 @@ export default function Missions() {
         allMissions={missions}
         busy={busy}
         userId={session?.user.id ?? ''}
+        crewId={playerState?.crew_id ?? null}
         onSave={save}
         onDelete={editing ? () => setRemoving(editing) : undefined}
         onClose={() => { setComposing(false); setEditing(null) }}
@@ -719,7 +722,7 @@ function KanbanCard({
 type FormTab = 'basic' | 'subtasks' | 'extras'
 
 function MissionForm({
-  open, mission, worlds, allMissions, busy, userId,
+  open, mission, worlds, allMissions, busy, userId, crewId,
   onSave, onDelete, onClose,
 }: {
   open: boolean
@@ -728,6 +731,7 @@ function MissionForm({
   allMissions: Mission[]
   busy: boolean
   userId: string
+  crewId: string | null
   onSave: (draft: MissionDraft) => void
   onDelete?: () => void
   onClose: () => void
@@ -790,7 +794,12 @@ function MissionForm({
 
   function submit() {
     setTouched(true)
-    if (!draft.title.trim()) return
+    if (!draft.title.trim()) {
+      // O erro mora na aba Missão: sem trocar de aba, salvar pela aba
+      // Extras parecia não fazer nada.
+      setTab('basic')
+      return
+    }
     onSave({ ...draft, title: draft.title.trim() })
   }
 
@@ -854,8 +863,26 @@ function MissionForm({
     if (mission) await setMissionTags(mission.id, next)
   }
 
-  const rewardPreview = CREDITS_BY_PRIORITY[draft.priority]
-  const xpPreview = draft.due_date ? `${XP_BY_PRIORITY[draft.priority] + 5}` : `${XP_BY_PRIORITY[draft.priority]}`
+  // Mesma função que paga na conclusão — prévia e pagamento não divergem.
+  const previewWorld = worlds.find((w) => w.id === draft.world_id) ?? null
+  const reward = computeMissionReward({
+    mission: {
+      id: mission?.id ?? 'preview',
+      priority: draft.priority,
+      type: draft.type,
+      due_date: draft.due_date,
+      estimated_minutes: draft.estimated_minutes,
+      recurrence: draft.recurrence,
+      world_id: draft.world_id,
+    },
+    crewId,
+    traitKey: previewWorld?.trait_key ?? null,
+    planetAffected: Boolean(
+      previewWorld?.affected_until &&
+        new Date(previewWorld.affected_until).getTime() > Date.now(),
+    ),
+    allMissions,
+  })
 
   const TABS: { key: FormTab; label: string }[] = [
     { key: 'basic',    label: 'Missão' },
@@ -1015,7 +1042,7 @@ function MissionForm({
                   recurrence_days: e.target.value === 'custom' ? 1 : null,
                 })}
               >
-                <option value="">Não recorrente</option>
+                <option value="">Não repete</option>
                 <option value="daily">Diária</option>
                 <option value="weekly">Semanal</option>
                 <option value="monthly">Mensal</option>
@@ -1056,14 +1083,32 @@ function MissionForm({
             )}
           </Field>
 
-          {/* Preview de recompensa */}
-          <div className="flex items-center gap-4 rounded-[10px] bg-raised px-4 py-3 text-[12px]">
-            <span className="text-faint">Recompensa ao concluir:</span>
-            <span className="font-medium text-azure">+{xpPreview} XP</span>
-            <span className="flex items-center gap-1 font-medium text-ember">
-              <Coins size={12} aria-hidden />
-              +{rewardPreview}{draft.due_date ? ` +5 (prazo)` : ''}
-            </span>
+          {/* Preview de recompensa — mesmo cálculo do pagamento */}
+          <div className="rounded-[10px] bg-raised px-4 py-3 text-[12px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="text-faint">Recompensa ao concluir:</span>
+              <span className="font-medium text-azure">+{reward.xp} XP</span>
+              <span className="flex items-center gap-1 font-medium text-ember">
+                <Coins size={12} aria-hidden />
+                +{reward.credits} créditos
+              </span>
+              <span className="font-medium text-muted">
+                +{reward.resourceAmount}{' '}
+                {reward.resourceKey === 'dados'
+                  ? 'Dados'
+                  : reward.resourceKey === 'pulsos'
+                    ? 'Pulsos'
+                    : 'Suprimentos'}
+              </span>
+            </div>
+            <ul className="mt-2 flex flex-col gap-0.5 text-[11px] text-faint">
+              {reward.lines.map((line) => (
+                <li key={line.label} className="flex justify-between gap-3">
+                  <span>{line.label}</span>
+                  <span className="tabular-nums">{line.detail}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Archive, CalendarDays, Search, Trash2 } from 'lucide-react'
 import { useGame } from '../hooks/GameProvider'
+import { useAuth } from '../hooks/AuthProvider'
 import { deleteMission } from '../services/missionService'
 import { ConfirmDialog } from '../components/Bits'
 import type { Mission } from '../types/database'
 
 export default function Registro() {
   const { missions, worlds, dropMission } = useGame()
+  const { playerState, applyPlayerState } = useAuth()
   const [search, setSearch] = useState('')
   const [removing, setRemoving] = useState<Mission | null>(null)
   const [clearAll, setClearAll] = useState(false)
@@ -32,7 +34,8 @@ export default function Registro() {
     if (!removing) return
     setBusy(true)
     try {
-      await deleteMission(removing.id)
+      const nextState = await deleteMission(removing, playerState)
+      if (nextState) applyPlayerState(nextState)
       dropMission(removing.id)
     } finally {
       setBusy(false)
@@ -43,10 +46,12 @@ export default function Registro() {
   async function confirmClearAll() {
     setBusy(true)
     try {
+      let state = playerState
       for (const m of done) {
-        await deleteMission(m.id)
+        state = await deleteMission(m, state)
         dropMission(m.id)
       }
+      if (state) applyPlayerState(state)
     } finally {
       setBusy(false)
       setClearAll(false)
@@ -129,7 +134,7 @@ export default function Registro() {
         open={removing !== null}
         busy={busy}
         title="Excluir missão?"
-        message={`"${removing?.title}" será removida permanentemente.`}
+        message={`"${removing?.title}" será removida permanentemente e a recompensa dela será revertida.`}
         onConfirm={confirmRemove}
         onCancel={() => setRemoving(null)}
       />
@@ -137,7 +142,7 @@ export default function Registro() {
         open={clearAll}
         busy={busy}
         title="Limpar todo o registro?"
-        message={`${done.length} missões concluídas serão removidas permanentemente.`}
+        message={`${done.length} missões concluídas serão removidas permanentemente e as recompensas delas serão revertidas.`}
         onConfirm={confirmClearAll}
         onCancel={() => setClearAll(false)}
       />

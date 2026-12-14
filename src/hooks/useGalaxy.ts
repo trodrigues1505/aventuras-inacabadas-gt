@@ -46,6 +46,28 @@ export function useGalaxy(playerXP: number): UseGalaxyReturn {
       if (pwErr) throw pwErr
       const playerWorldsData = (pwRaw ?? []) as unknown as PlayerWorld[]
 
+      // Contadores derivados das missões, não das colunas gravadas em
+      // player_worlds: aquelas dessincronizavam (concluir de novo
+      // somava outra vez, excluir não subtraía) e mostravam coisas
+      // como "7 missões / 19 concluídas".
+      const { data: missionsRaw } = await supabase
+        .from('missions')
+        .select('world_id, status')
+        .eq('user_id', user.id)
+      const counts = new Map<string, { total: number; won: number }>()
+      for (const m of (missionsRaw ?? []) as { world_id: string | null; status: string }[]) {
+        if (!m.world_id) continue
+        const c = counts.get(m.world_id) ?? { total: 0, won: 0 }
+        c.total += 1
+        if (m.status === 'done') c.won += 1
+        counts.set(m.world_id, c)
+      }
+      for (const pw of playerWorldsData) {
+        const c = counts.get(pw.world_id)
+        pw.missions_total = c?.total ?? 0
+        pw.missions_won = c?.won ?? 0
+      }
+
       // 3. Mapear status por XP
       const playerWorldMap = new Map<string, PlayerWorld>(
         playerWorldsData.map((pw) => [pw.world_id, pw])

@@ -60,7 +60,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       .catch((e: unknown) => {
         if (!alive) return
         setError(
-          e instanceof Error ? e.message : 'Nao foi possivel carregar seus dados.',
+          e instanceof Error ? e.message : 'Não foi possível carregar seus dados.',
         )
       })
       .finally(() => {

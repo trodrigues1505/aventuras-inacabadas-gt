@@ -46,7 +46,7 @@ export function Button({
       {...rest}
       disabled={rest.disabled || loading}
       className={
-        'inline-flex shrink-0 items-center justify-center rounded-[10px] font-medium ' +
+        'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[10px] font-medium ' +
         'transition-colors duration-150 disabled:cursor-not-allowed ' +
         `${VARIANT[variant]} ${SIZE[size]} ${className}`
       }
