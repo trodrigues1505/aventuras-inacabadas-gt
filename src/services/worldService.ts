@@ -67,7 +67,7 @@ export type ExploredWorldEntry = {
 }
 
 /** Mapeia bioma para ícone representativo. */
-function biomeIcon(biome: string | null | undefined): string {
+export function biomeIcon(biome: string | null | undefined): string {
   switch ((biome ?? '').toLowerCase()) {
     case 'florestal':  return '🌿'
     case 'oceânico':
@@ -102,8 +102,8 @@ export async function listExploredWorlds(userId: string): Promise<World[]> {
   // Usa o título do jogador como name para aparecer corretamente no seletor.
   return (worlds ?? []).map((w: Record<string, unknown>) => {
     const playerWorld = pw.find(
-      (p: { world_id: string; title?: string; colonized_at?: string }) => p.world_id === w.id,
-    ) as { world_id: string; title?: string; colonized_at?: string } | undefined
+      (p: { world_id: string; title?: string; colonized_at?: string; affected_until?: string | null }) => p.world_id === w.id,
+    ) as { world_id: string; title?: string; colonized_at?: string; affected_until?: string | null } | undefined
 
     return {
       id: w.id as string,
@@ -114,6 +114,8 @@ export async function listExploredWorlds(userId: string): Promise<World[]> {
       accent: 'azure' as WorldAccent,
       slug: w.slug as string,
       planet_image: (w.slug as string) as PlanetImage,
+      trait_key: (w.trait_key as string | null) ?? null,
+      affected_until: playerWorld?.affected_until ?? null,
       created_at: (playerWorld?.colonized_at as string) ?? '',
       updated_at: (playerWorld?.colonized_at as string) ?? '',
     } as World

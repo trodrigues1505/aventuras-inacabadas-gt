@@ -28,22 +28,15 @@ export function useNow(intervalMs = 60_000) {
 }
 
 /**
- * Ferramentas de teste (forçar sucesso/falha). Aparecem para o admin OU por
- * um interruptor local — no console do navegador:
- *   localStorage.setItem('ai:debug', '1')   // liga
- *   localStorage.removeItem('ai:debug')     // desliga
- * O interruptor só decide se os botões APARECEM. Quem autoriza é o
- * servidor: as RPCs recusam `force` de quem não é administrador.
+ * Ferramentas de teste (forçar sucesso/falha): só para o administrador.
+ * Antes um interruptor em localStorage ('ai:debug') também mostrava os
+ * botões para qualquer usuário — o servidor recusava o `force`, mas a
+ * interface vazava uma ferramenta de admin. Quem autoriza continua
+ * sendo o servidor (RPCs recusam `force` de quem não é administrador).
  */
 export function useDebugTools(): boolean {
   const { isAdmin } = useAuth()
-  let flag = false
-  try {
-    flag = window.localStorage.getItem('ai:debug') === '1'
-  } catch {
-    /* armazenamento bloqueado: vale só o isAdmin */
-  }
-  return isAdmin || flag
+  return isAdmin
 }
 
 export function formatLeft(ms: number): string {

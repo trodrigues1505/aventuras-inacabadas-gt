@@ -38,8 +38,8 @@ export default function Login() {
             {BRAND.appNameLines[1]}
           </h1>
           <p className="text-muted max-w-[48ch] mb-8">
-            Cada area da sua vida vira um mundo no registro de bordo. Cada tarefa
-            concluida e uma varredura de superficie — e dano em {BRAND.faction.name},
+            Cada área da sua vida vira um mundo no registro de bordo. Cada tarefa
+            concluída é uma varredura de superfície — e dano em {BRAND.faction.name},
             o enxame que apaga tudo o que ficou inacabado. Entre com a conta Google:
             o progresso da {BRAND.ship} fica salvo.
           </p>
@@ -50,19 +50,19 @@ export default function Login() {
           </Button>
 
           <p className="text-[12px] text-faint mt-4 max-w-[42ch]">
-            Nao criamos senha nem guardamos a sua. A autenticacao e feita pelo
+            Não criamos senha nem guardamos a sua. A autenticação é feita pelo
             Google.
           </p>
 
           {problema && (
             <div className="mt-8 max-w-[52ch]">
-              <Notice title="Nao foi possivel entrar">{problema}</Notice>
+              <Notice title="Não foi possível entrar">{problema}</Notice>
             </div>
           )}
         </div>
 
         <aside className="rise" style={{ animationDelay: '90ms' }}>
-          <p className="text-[13px] text-muted mb-4">Tripulacao da {BRAND.ship}</p>
+          <p className="text-[13px] text-muted mb-4">Tripulação da {BRAND.ship}</p>
           <ul className="rounded-[16px] border border-line/70 bg-surface/70 divide-y divide-line/60">
             {CHARACTERS.map((c) => (
               <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">

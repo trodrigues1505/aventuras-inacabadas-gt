@@ -36,6 +36,10 @@ export type World = {
   slug: string | null
   /** Imagem temática do universo — independente do nome da categoria. */
   planet_image: PlanetImage | null
+  /** Traço do planeta fixo (worlds.trait_key) — usado na prévia de recompensa. */
+  trait_key?: string | null
+  /** Planeta afetado por expedição falha: −15% de XP até esta data. */
+  affected_until?: string | null
   created_at: string
   updated_at: string
 }
@@ -66,6 +70,14 @@ export type Mission = {
   recurrence_days: number | null
   type: MissionType
   depends_on: string | null
+  /** Recompensa efetivamente concedida na conclusão atual (migration 002).
+   *  É o que permite reverter exatamente ao reabrir/excluir. Null =
+   *  conclusão antiga, anterior ao registro, ou missão não concluída. */
+  reward_xp?: number | null
+  reward_credits?: number | null
+  reward_resource?: 'suprimentos' | 'dados' | 'pulsos' | null
+  reward_resource_amount?: number | null
+  reward_granted_at?: string | null
   created_at: string
   updated_at: string
 }

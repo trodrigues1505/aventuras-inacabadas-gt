@@ -1,10 +1,16 @@
 import { supabase } from '../lib/supabase'
 import type { Mission, PlayerState, Profile, World } from '../types/database'
 
+export type AdminWorld = World & { biome?: string | null }
+export type AdminPlayerWorld = { player_id: string; world_id: string }
+
 export type AdminSnapshot = {
   profiles: Profile[]
   states: PlayerState[]
-  worlds: World[]
+  /** Catálogo fixo de planetas (sem user_id). */
+  worlds: AdminWorld[]
+  /** Colonizações: é daqui que sai "quantos planetas cada um tem". */
+  playerWorlds: AdminPlayerWorld[]
   missions: Mission[]
 }
 
@@ -14,20 +20,22 @@ export type AdminSnapshot = {
  * desenhar o que não vai vir. Um não-admin recebe listas vazias.
  */
 export async function loadAdminSnapshot(): Promise<AdminSnapshot> {
-  const [profiles, states, worlds, missions] = await Promise.all([
+  const [profiles, states, worlds, playerWorlds, missions] = await Promise.all([
     supabase.from('profiles').select('*'),
     supabase.from('player_state').select('*'),
     supabase.from('worlds').select('*'),
+    supabase.from('player_worlds').select('player_id, world_id'),
     supabase.from('missions').select('*').order('created_at', { ascending: false }),
   ])
 
-  const failed = [profiles, states, worlds, missions].find((r) => r.error)
+  const failed = [profiles, states, worlds, playerWorlds, missions].find((r) => r.error)
   if (failed?.error) throw failed.error
 
   return {
     profiles: (profiles.data ?? []) as Profile[],
     states: (states.data ?? []) as PlayerState[],
-    worlds: (worlds.data ?? []) as World[],
+    worlds: (worlds.data ?? []) as AdminWorld[],
+    playerWorlds: (playerWorlds.data ?? []) as AdminPlayerWorld[],
     missions: (missions.data ?? []) as Mission[],
   }
 }
