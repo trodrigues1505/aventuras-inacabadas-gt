@@ -1,12 +1,13 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Globe2, Map, Radar, Users,
-  TrendingUp, Shield, Settings,
+  TrendingUp, Shield, Settings, ShoppingBag,
 } from 'lucide-react'
 import { useAuth } from '../hooks/AuthProvider'
 import { useGame } from '../hooks/GameProvider'
 import { useChallenges } from '../hooks/ChallengeProvider'
 import { BRAND } from '../data/brand'
+import { Onboarding } from '../components/Onboarding'
 import { getXpRequiredForLevel } from '../data/gameConfig'
 
 /* ── Nav items ───────────────────────────────────────────────── */
@@ -19,6 +20,7 @@ const ITEMS: Item[] = [
   { to: '/galaxia',       label: 'Galáxia',       icon: Map,             ready: true },
   { to: '/missoes',       label: 'Missões',        icon: Radar,           ready: true },
   { to: '/tripulacao',    label: 'Tripulação',    icon: Users,           ready: true },
+  { to: '/loja',          label: 'Loja',          icon: ShoppingBag,     ready: true },
   { to: '/registro',      label: 'Registro',      icon: TrendingUp,      ready: true },
   { to: '/painel',        label: 'Painel',         icon: Shield,          ready: true, adminOnly: true },
   { to: '/configuracoes', label: 'Configurações', icon: Settings,        ready: true },
@@ -27,7 +29,7 @@ const ITEMS: Item[] = [
 // Fase 4: Tripulação adicionada ao menu mobile — grid passou de 5
 // para 6 colunas (ver <nav> no fim do arquivo) para caber sem
 // remover nenhuma rota existente.
-const MOBILE_ROUTES = ['/', '/planetas', '/galaxia', '/missoes', '/tripulacao', '/configuracoes']
+const MOBILE_ROUTES = ['/', '/missoes', '/planetas', '/galaxia', '/tripulacao', '/loja', '/configuracoes']
 
 /* Título por rota — galáxia não usa o PageHeader (tem próprio visual dark) */
 const PAGE_META: Record<string, { title: string; sub: string }> = {
@@ -35,6 +37,7 @@ const PAGE_META: Record<string, { title: string; sub: string }> = {
   '/planetas':      { title: 'Planetas',      sub: 'Mundos colonizados e disponíveis.' },
   '/missoes':       { title: 'Missões',        sub: 'Organize, acompanhe e conclua suas missões.' },
   '/tripulacao':    { title: 'Tripulação',    sub: 'Sua equipe a bordo da Andarilha.' },
+  '/loja':          { title: 'Loja',          sub: 'Reparos e suprimentos para a travessia.' },
   '/registro':      { title: 'Registro',      sub: 'Histórico de missões concluídas.' },
   '/configuracoes': { title: 'Configurações', sub: 'Perfil e preferências.' },
 }
@@ -46,6 +49,7 @@ const ROUTE_PLANET: Record<string, string> = {
   '/galaxia':       'nyx',
   '/missoes':       'zerion',
   '/tripulacao':    'kestrel',
+  '/loja':          'zerion',
   '/registro':      'nyx',
   '/configuracoes': 'kestrel',
 }
@@ -274,15 +278,17 @@ export default function AppShell() {
         </div>
       </div>
 
+      <Onboarding />
+
       {/* ── Nav mobile ──────────────────────────── */}
       {/* Fase 4: grid-cols-5 → grid-cols-6 para caber Tripulação sem
           remover nenhuma rota existente do menu mobile. */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <ul className="grid grid-cols-6">
+        <ul className="flex snap-x overflow-x-auto">
           {mobile.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
+            <li key={to} className="min-w-[64px] flex-1 snap-start">
               <NavLink to={to} end={to === '/'} className={({ isActive }) =>
-                `flex flex-col items-center gap-1 py-3 text-[11px] transition-colors duration-150 ${isActive ? 'text-azure' : 'text-faint hover:text-text'}`
+                `flex min-h-[52px] flex-col items-center justify-center gap-1 py-2 text-[11px] transition-colors duration-150 ${isActive ? 'text-azure' : 'text-faint hover:text-text'}`
               }>
                 <span className="relative">
                   <Icon size={18} aria-hidden />

@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import type { World, PlayerWorld, WorldWithStatus } from '../types/galaxy'
+import { scaledXpRequired } from '../lib/progress'
 
 interface UseGalaxyReturn {
   worlds: WorldWithStatus[]
@@ -73,7 +74,11 @@ export function useGalaxy(playerXP: number): UseGalaxyReturn {
         playerWorldsData.map((pw) => [pw.world_id, pw])
       )
 
-      const withStatus: WorldWithStatus[] = worldsData.map((w) => {
+      const withStatus: WorldWithStatus[] = worldsData.map((raw) => {
+        // Limiar do catálogo vem na escala antiga; reescala para a
+        // nova (leva 3) uma vez aqui, para status, mapa e painel
+        // mostrarem sempre o mesmo número.
+        const w = { ...raw, xp_required: scaledXpRequired(raw.xp_required) }
         const pw = playerWorldMap.get(w.id)
         const status = pw
           ? 'colonized'

@@ -424,6 +424,10 @@ export type CompletionResult = {
   state: PlayerState
   xpGained: number
   creditsGained: number
+  /** Recurso concedido junto (suprimentos/dados/pulsos) — o toast
+   *  de conclusão precisa mencionar, senão o saldo sobe "do nada". */
+  resourceKey: 'suprimentos' | 'dados' | 'pulsos'
+  resourceGained: number
   leveledUpTo: number | null
   crewNote: string | null
   crewId: string | null    // para exibir portrait no toast
@@ -472,6 +476,8 @@ export async function toggleMission(
       state: nextState,
       xpGained: 0,
       creditsGained: 0,
+      resourceKey: MISSION_TYPE_RESOURCE[mission.type ?? 'operacao'],
+      resourceGained: 0,
       leveledUpTo: null,
       crewNote: null,
       crewId: null,
@@ -605,6 +611,8 @@ export async function toggleMission(
     state: stateResult.data as PlayerState,
     xpGained,
     creditsGained,
+    resourceKey,
+    resourceGained,
     leveledUpTo,
     crewNote: reward?.crewNote ?? null,
     crewId: reward?.crewNote ? state.crew_id : null,

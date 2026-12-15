@@ -6,6 +6,7 @@ import { EmptyState } from '../components/Bits'
 import { ChallengesSection } from '../components/challenges/ChallengesSection'
 import { QuickCapture } from '../components/QuickCapture'
 import { MalhaBar } from '../components/MalhaBar'
+import { AchievementsSection } from '../components/Achievements'
 import { malhaByWorld } from '../lib/malha'
 import { localDateISO } from '../lib/date'
 import { useAuth } from '../hooks/AuthProvider'
@@ -99,6 +100,8 @@ export default function Dashboard() {
       </div>
 
       <ChallengesSection />
+
+      <AchievementsSection />
 
       <div className="rise mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" style={{ animationDelay: '60ms' }}>
         <StatCard icon={Globe2}     label="Planetas"  value={worlds.length}                                note="mapeados" />

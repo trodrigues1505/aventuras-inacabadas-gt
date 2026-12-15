@@ -57,6 +57,15 @@ export interface RegionMeta {
   order: number
 }
 
+/**
+ * Limiares em XP acumulado de vida (ver lib/progress.ts).
+ * Leva 3 — rebalanceamento: antes 8.000/25.000/60.000 comparados
+ * com o XP dentro do nível, ou seja, 200+ missões para a primeira
+ * região nova. Agora, com ganhos de ~15–38 XP/missão: Corredor
+ * Vivo em ~20–40 missões (semanas de uso), Fronteira em ~60–120,
+ * Limiar em ~120–260. Quem já colonizou não regride: planeta
+ * colonizado continua colonizado independente do limiar.
+ */
 export const REGION_META: RegionMeta[] = [
   {
     key: 'setor-ancora',
@@ -69,24 +78,24 @@ export const REGION_META: RegionMeta[] = [
   {
     key: 'corredor-vivo',
     label: 'Corredor Vivo',
-    xp_required: 8000,
-    level_required: 12,
+    xp_required: 600,
+    level_required: 5,
     system_unlocked: 'Eventos narrativos maiores + fragmentos de lore',
     order: 2,
   },
   {
     key: 'fronteira-cinzenta',
     label: 'Fronteira Cinzenta',
-    xp_required: 25000,
-    level_required: 18,
+    xp_required: 1800,
+    level_required: 8,
     system_unlocked: 'Sistema de combate à Malha',
     order: 3,
   },
   {
     key: 'limiar',
     label: 'Limiar',
-    xp_required: 60000,
-    level_required: 28,
+    xp_required: 4000,
+    level_required: 11,
     system_unlocked: 'Eventos galácticos + clímax narrativo',
     order: 4,
   },

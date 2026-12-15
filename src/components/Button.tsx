@@ -21,8 +21,8 @@ const VARIANT: Record<Variant, string> = {
 }
 
 const SIZE: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[13px] gap-1.5',
-  md: 'h-10 px-4 text-[14px] gap-2',
+  sm: 'h-11 px-3 text-[13px] gap-1.5 md:h-8',
+  md: 'h-11 px-4 text-[14px] gap-2 md:h-10',
   // Usado na entrada, onde o botão é a única ação da tela e precisa
   // carregar esse peso sozinho.
   lg: 'h-12 px-5 text-[15px] gap-2.5',
@@ -70,7 +70,7 @@ export function IconButton({
       {...rest}
       aria-label={label}
       title={label}
-      className="grid size-8 shrink-0 place-items-center rounded-[8px] text-faint transition-colors duration-150 hover:bg-raised hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+      className="grid size-11 shrink-0 place-items-center rounded-[8px] text-faint transition-colors duration-150 hover:bg-raised hover:text-text disabled:cursor-not-allowed disabled:opacity-40 md:size-8"
     >
       <Icon size={15} />
     </button>

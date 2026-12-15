@@ -16,13 +16,15 @@ import Settings from './pages/Settings'
 import Registro from './pages/Registro'
 import Challenge from './pages/Challenge'
 import { GalaxyScreen } from './components/galaxy'
+import { lifetimeXp } from './lib/progress'
+import Shop from './pages/Shop'
 
 function GalaxyPage() {
   const { playerState } = useAuth()
   return (
     <div className="h-full">
       <GalaxyScreen
-        playerXP={playerState?.xp ?? 0}
+        playerXP={playerState ? lifetimeXp(playerState.level, playerState.xp) : 0}
       />
     </div>
   )
@@ -69,6 +71,7 @@ export default function App() {
             <Route path="/galaxia"       element={<GalaxyPage />} />
             <Route path="/missoes"       element={<Missions />} />
             <Route path="/tripulacao"    element={<Crew />} />
+            <Route path="/loja"          element={<Shop />} />
             <Route path="/registro"      element={<Registro />} />
             <Route path="/desafio/:id"   element={<Challenge />} />
             <Route path="/painel"        element={<Admin />} />

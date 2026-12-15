@@ -216,7 +216,7 @@ export default function Missions() {
       if (result.leveledUpTo) {
         toast('reward', `Autonomia ${result.leveledUpTo}. A Andarilha alcança mais longe.`)
       } else if (result.xpGained > 0) {
-        toast('reward', `+${result.xpGained} XP · +${result.creditsGained} créditos`)
+        toast('reward', rewardToastText(result))
       }
       if (result.attributeLevelUp) {
         const { attribute, newValue } = result.attributeLevelUp
@@ -312,11 +312,11 @@ export default function Missions() {
   return (
     <main className="flex h-full min-h-0 flex-col">
       {/* ── Captura rápida + filtros ─────────────────────── */}
-      <div className="mb-3 px-5 pt-4 md:px-10">
+      <div className="mb-3 px-4 pt-4 sm:px-5 md:px-10">
         <QuickCapture worldId={worldFilter || null} />
       </div>
-      <div className="mb-4 flex flex-wrap items-center gap-2 px-5 md:px-10">
-        <div className="relative">
+      <div className="mb-4 flex flex-wrap items-center gap-2 px-4 sm:px-5 md:px-10">
+        <div className="relative w-full sm:w-auto">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
           <input
             type="search"
@@ -324,11 +324,11 @@ export default function Missions() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar missão…"
             aria-label="Buscar missão"
-            className="h-10 w-[180px] rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-text placeholder:text-faint focus:border-azure focus:outline-none focus:ring-[3px] focus:ring-azure/15"
+            className="h-11 w-full rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-text placeholder:text-faint focus:border-azure focus:outline-none focus:ring-[3px] focus:ring-azure/15 sm:w-[180px] md:h-10"
           />
         </div>
         {worlds.length > 0 && (
-          <Select aria-label="Filtrar por planeta" value={worldFilter} onChange={(e) => setWorldFilter(e.target.value)} className="w-auto min-w-[150px]">
+          <Select aria-label="Filtrar por planeta" value={worldFilter} onChange={(e) => setWorldFilter(e.target.value)} className="w-auto min-w-0 flex-1 basis-[46%] sm:flex-none sm:basis-auto sm:min-w-[150px]">
             <option value="">Todos os planetas</option>
             {worlds.map((w) => (
               <option key={w.id} value={w.id}>{w.icon} {w.name}</option>
@@ -337,41 +337,41 @@ export default function Missions() {
         )}
         <Select aria-label="Filtrar por prazo" value={dueFilter}
           onChange={(e) => { setDueFilter(e.target.value); setSearchParams(e.target.value ? { prazo: e.target.value } : {}) }}
-          className="w-auto min-w-[130px]">
+          className="w-auto min-w-0 flex-1 basis-[46%] sm:flex-none sm:basis-auto sm:min-w-[130px]">
           <option value="">Todos os prazos</option>
           <option value="hoje">Hoje (e vencidas)</option>
           <option value="semana">Próximos 7 dias</option>
           <option value="vencidas">Vencidas</option>
           <option value="sem-prazo">Sem prazo</option>
         </Select>
-        <Select aria-label="Filtrar por prioridade" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="w-auto min-w-[130px]">
+        <Select aria-label="Filtrar por prioridade" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="w-auto min-w-0 flex-1 basis-[46%] sm:flex-none sm:basis-auto sm:min-w-[130px]">
           <option value="">Toda prioridade</option>
           <option value="high">Alta</option>
           <option value="mid">Média</option>
           <option value="low">Baixa</option>
         </Select>
         {allTags.length > 0 && (
-          <Select aria-label="Filtrar por etiqueta" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="w-auto min-w-[130px]">
+          <Select aria-label="Filtrar por etiqueta" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="w-auto min-w-0 flex-1 basis-[46%] sm:flex-none sm:basis-auto sm:min-w-[130px]">
             <option value="">Toda etiqueta</option>
             {allTags.map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </Select>
         )}
-        <Select aria-label="Ordenar missões" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="w-auto min-w-[140px]">
+        <Select aria-label="Ordenar missões" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="w-auto min-w-0 flex-1 basis-[46%] sm:flex-none sm:basis-auto sm:min-w-[140px]">
           <option value="prazo">Ordenar: prazo</option>
           <option value="prioridade">Ordenar: prioridade</option>
           <option value="criacao">Ordenar: criação</option>
         </Select>
-        <div className="ml-auto">
-          <Button onClick={() => setComposing(true)} disabled={noWorlds}>
+        <div className="ml-auto max-sm:w-full">
+          <Button className="max-sm:w-full" onClick={() => setComposing(true)} disabled={noWorlds}>
             <Plus size={15} aria-hidden />
             Nova missão
           </Button>
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col overflow-hidden px-5 pb-4 md:px-10">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-4 sm:px-5 md:px-10">
 
 
       {noWorlds && !loading ? (
@@ -394,8 +394,8 @@ export default function Missions() {
           semana={dueFilter === 'semana'}
         />
       ) : (
-        <div className="min-h-0 flex-1 overflow-x-auto">
-          <div className="flex h-full gap-3" style={{ minWidth: 'max(100%, 780px)' }}>
+        <div className="min-h-0 flex-1 overflow-y-auto md:overflow-x-auto md:overflow-y-hidden">
+          <div className="flex flex-col gap-4 md:h-full md:min-w-[780px] md:flex-row md:gap-3">
 
             {/* ── Colunas fixas ── */}
             {colOrder.map((colKey) => {
@@ -407,10 +407,10 @@ export default function Missions() {
               return (
                 <div
                   key={col.key}
-                  className={`flex flex-col transition-all duration-300 ease-in-out ${
-                    isExpanded  ? 'flex-[3] min-w-[360px]' :
-                    isCollapsed ? 'w-12 min-w-[48px] shrink-0' :
-                                  'flex-1 min-w-[176px]'
+                  className={`flex w-full shrink-0 flex-col transition-all duration-300 ease-in-out md:w-auto ${
+                    isExpanded  ? 'md:flex-[3] md:min-w-[360px]' :
+                    isCollapsed ? 'max-md:hidden md:w-12 md:min-w-[48px] md:shrink-0' :
+                                  'md:flex-1 md:min-w-[176px]'
                   }`}
                   onDragOver={(e) => {
                     if (dragColRef.current && dragColRef.current !== col.key) { e.preventDefault(); return }
@@ -450,7 +450,7 @@ export default function Missions() {
                         if (result.crewNote) toast('info', result.crewNote, result.crewId ?? undefined)
                         if (result.planetNote) toast('info', result.planetNote)
                         if (result.leveledUpTo) toast('reward', `Autonomia ${result.leveledUpTo}. A Andarilha alcança mais longe.`)
-                        else if (result.xpGained > 0) toast('reward', `+${result.xpGained} XP · +${result.creditsGained} créditos`)
+                        else if (result.xpGained > 0) toast('reward', rewardToastText(result))
                         if (result.attributeLevelUp) {
                           const { attribute, newValue } = result.attributeLevelUp
                           toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${newValue}!`)
@@ -516,7 +516,7 @@ export default function Missions() {
 
                   {/* Cards — só renderiza se não minimizado */}
                   {!isCollapsed && (
-                    <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded-[14px] bg-raised/50 p-2">
+                    <div className="flex flex-col gap-2 rounded-[14px] bg-raised/50 p-2 md:min-h-0 md:flex-1 md:overflow-y-auto">
                       {loading ? <SkeletonCards /> : cards.length === 0 ? (
                         <div className="flex flex-1 items-center justify-center py-8">
                           <p className="text-[12px] text-faint">Vazio</p>
@@ -534,7 +534,7 @@ export default function Missions() {
                       )}
                       {col.key !== 'done' && !loading && (
                         <button type="button" onClick={() => setComposing(true)} disabled={noWorlds}
-                          className="mt-1 flex w-full items-center gap-2 rounded-[10px] border border-dashed border-line px-3 py-2 text-[12px] text-faint transition-colors duration-150 hover:border-azure/40 hover:text-azure disabled:cursor-not-allowed disabled:opacity-40">
+                          className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-[10px] border border-dashed border-line px-3 py-2 text-[12px] text-faint transition-colors duration-150 hover:border-azure/40 hover:text-azure disabled:cursor-not-allowed disabled:opacity-40 md:min-h-0">
                           <Plus size={13} aria-hidden />Nova missão
                         </button>
                       )}
@@ -554,10 +554,10 @@ export default function Missions() {
               return (
                 <div
                   key={cc.id}
-                  className={`flex flex-col transition-all duration-300 ease-in-out ${
-                    isExpanded  ? 'flex-[3] min-w-[360px]' :
-                    isCollapsed ? 'w-12 min-w-[48px] shrink-0' :
-                                  'flex-1 min-w-[176px]'
+                  className={`flex w-full shrink-0 flex-col transition-all duration-300 ease-in-out md:w-auto ${
+                    isExpanded  ? 'md:flex-[3] md:min-w-[360px]' :
+                    isCollapsed ? 'max-md:hidden md:w-12 md:min-w-[48px] md:shrink-0' :
+                                  'md:flex-1 md:min-w-[176px]'
                   }`}
                   onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move' }}
                   onDrop={async (e) => {
@@ -617,7 +617,7 @@ export default function Missions() {
                   </div>
 
                   {!isCollapsed && (
-                    <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded-[14px] bg-raised/50 p-2">
+                    <div className="flex flex-col gap-2 rounded-[14px] bg-raised/50 p-2 md:min-h-0 md:flex-1 md:overflow-y-auto">
                       {colMissions.length === 0 ? (
                         <div className="flex flex-1 items-center justify-center py-8">
                           <p className="text-[12px] text-faint">Arraste missões aqui</p>
@@ -634,7 +634,7 @@ export default function Missions() {
                         ))
                       )}
                       <button type="button" onClick={() => setComposing(true)} disabled={noWorlds}
-                        className="mt-1 flex w-full items-center gap-2 rounded-[10px] border border-dashed border-line px-3 py-2 text-[12px] text-faint transition-colors duration-150 hover:border-azure/40 hover:text-azure disabled:cursor-not-allowed disabled:opacity-40">
+                        className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-[10px] border border-dashed border-line px-3 py-2 text-[12px] text-faint transition-colors duration-150 hover:border-azure/40 hover:text-azure disabled:cursor-not-allowed disabled:opacity-40 md:min-h-0">
                         <Plus size={13} aria-hidden />Nova missão
                       </button>
                     </div>
@@ -644,7 +644,7 @@ export default function Missions() {
             })}
 
             {/* ── Botão nova coluna ── */}
-            <div className="flex w-[168px] shrink-0 flex-col">
+            <div className="flex w-full shrink-0 flex-col md:w-[168px]">
               {addingCol ? (
                 <div className="rounded-[12px] border border-line bg-surface p-3">
                   <input type="text" placeholder="Nome da coluna" value={newColName}
@@ -696,6 +696,17 @@ export default function Missions() {
       />
     </main>
   )
+}
+
+const RESOURCE_TOAST_LABEL = { suprimentos: 'Suprimentos', dados: 'Dados', pulsos: 'Pulsos' } as const
+
+/** Toast de conclusão completo: XP, créditos E o recurso ganho. */
+function rewardToastText(result: { xpGained: number; creditsGained: number; resourceKey: keyof typeof RESOURCE_TOAST_LABEL; resourceGained: number }): string {
+  const parts = [`+${result.xpGained} XP`, `+${result.creditsGained} créditos`]
+  if (result.resourceGained > 0) {
+    parts.push(`+${result.resourceGained} ${RESOURCE_TOAST_LABEL[result.resourceKey]}`)
+  }
+  return parts.join(' · ')
 }
 
 // ─── Agenda: Hoje / Semana ───────────────────────────────────────
@@ -818,7 +829,7 @@ function KanbanCard({
             disabled={pending || blocked}
             aria-label={`Concluir ${mission.title}`}
             title="Concluir missão"
-            className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border border-line text-transparent transition-all duration-150 hover:border-good hover:bg-good hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="-m-2 grid size-11 shrink-0 place-items-center rounded-full text-transparent transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40 md:m-0 md:mt-0.5 md:size-[18px] md:border md:border-line md:hover:border-good md:hover:bg-good md:hover:text-white [&>svg]:rounded-full max-md:[&>svg]:border max-md:[&>svg]:border-line max-md:[&>svg]:p-[3px]"
           >
             <Check size={11} aria-hidden />
           </button>
@@ -897,7 +908,7 @@ function KanbanCard({
           type="button"
           onClick={onEdit}
           aria-label={`Editar ${mission.title}`}
-          className="grid size-6 place-items-center rounded-[6px] text-faint opacity-0 transition-all duration-150 hover:bg-raised hover:text-text group-hover:opacity-100 focus:opacity-100"
+          className="grid size-11 place-items-center rounded-[6px] text-faint transition-all duration-150 hover:bg-raised hover:text-text focus:opacity-100 md:size-6 md:opacity-0 md:group-hover:opacity-100"
         >
           <Pencil size={12} aria-hidden />
         </button>
@@ -907,7 +918,7 @@ function KanbanCard({
             type="button"
             onClick={onReopen}
             disabled={pending}
-            className="text-[11px] text-faint transition-colors duration-150 hover:text-azure disabled:opacity-40"
+            className="min-h-11 px-2 text-[12px] text-faint transition-colors duration-150 hover:text-azure disabled:opacity-40 md:min-h-0 md:px-0 md:text-[11px]"
           >
             Reabrir
           </button>
@@ -916,7 +927,7 @@ function KanbanCard({
             type="button"
             onClick={onAdvance}
             disabled={pending || blocked}
-            className="flex items-center gap-1 rounded-[6px] bg-raised px-2 py-1 text-[11px] font-medium text-muted transition-colors duration-150 hover:bg-interactive hover:text-text disabled:opacity-40"
+            className="flex min-h-11 items-center gap-1 rounded-[6px] bg-raised px-3 py-1 text-[12px] font-medium text-muted transition-colors duration-150 hover:bg-interactive hover:text-text disabled:opacity-40 md:min-h-0 md:px-2 md:text-[11px]"
           >
             Avançar
             <ChevronRight size={11} aria-hidden />

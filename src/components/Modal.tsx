@@ -71,7 +71,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="-mr-1.5 -mt-1 rounded-[8px] p-1.5 text-faint transition-colors duration-150 hover:bg-raised hover:text-text"
+            className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-[8px] text-faint transition-colors duration-150 hover:bg-raised hover:text-text md:-mr-1.5 md:-mt-1 md:size-auto md:p-1.5"
           >
             <X size={18} aria-hidden />
           </button>
@@ -80,7 +80,7 @@ export function Modal({
         <div className="flex flex-col gap-4 px-6 py-5">{children}</div>
 
         {footer && (
-          <footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
+          <footer className="flex flex-col-reverse gap-2 border-t border-line px-6 py-4 sm:flex-row sm:justify-end">
             {footer}
           </footer>
         )}
