@@ -1,4 +1,5 @@
 import type { Mission } from '../types/database'
+import { normalizePriority } from './gameConfig'
 
 // ============================================================
 // Tripulação alinhada ao GDD v4.1 (decisão do thiago, 14/dez/2026)
@@ -163,9 +164,40 @@ export const CREW: CrewMember[] = [
   },
 ]
 
+/**
+ * Resolve o tripulante a partir do id gravado (player_state.crew_id,
+ * backup importado, catálogos antigos). A comparação era exata
+ * (`c.id === id`): qualquer variação — caixa ('Dani'), espaço,
+ * acento ('Blanché'), nome ou papel dos catálogos antigos
+ * ('engenharia', 'Engenheira-Chefe', 'piloto'…) — fazia o
+ * tripulante "sumir" do cálculo e o bônus passivo não entrava,
+ * mesmo com o card exibindo o perk. Normaliza antes de casar.
+ */
+const CREW_ALIASES: Record<string, CrewId> = {
+  comandante: 'iakop', 'capitao-executivo': 'iakop',
+  engenharia: 'dani', 'engenheira-chefe': 'dani', engenheira: 'dani',
+  seguranca: 'aadan', 'oficial-de-seguranca': 'aadan', engenheiro: 'aadan',
+  pilotagem: 'connor', 'piloto-navegador': 'connor', piloto: 'connor', medico: 'connor',
+  medicina: 'kira', 'medica-de-bordo': 'kira', medica: 'kira', estrategista: 'kira',
+  ciencias: 'blanche', 'oficial-cientifica': 'blanche', cientifica: 'blanche',
+}
+
+function normalizeCrewKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s_/]+/g, '-')
+}
+
 export function findCrew(id: string | null): CrewMember | null {
   if (!id) return null
-  return CREW.find((c) => c.id === id) ?? null
+  const key = normalizeCrewKey(id)
+  const byId = CREW.find((c) => c.id === key || normalizeCrewKey(c.name) === key)
+  if (byId) return byId
+  const alias = CREW_ALIASES[key]
+  return alias ? (CREW.find((c) => c.id === alias) ?? null) : null
 }
 
 /**
@@ -192,7 +224,7 @@ export function applyBonus(
 
   switch (crew.id) {
     case 'dani':
-      return mission.priority === 'high'
+      return normalizePriority(mission.priority) === 'high'
         ? { xp: 8, credits: 0, note: 'Dani abriu caminho.' }
         : none
 

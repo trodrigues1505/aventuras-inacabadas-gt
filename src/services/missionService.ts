@@ -20,6 +20,7 @@ import {
   RESOURCE_BY_TYPE_PRIORITY,
   MISSION_TYPE_RESOURCE,
   getXpRequiredForLevel,
+  normalizePriority,
 } from '../data/gameConfig'
 import { applyBonus, findCrew } from '../data/crew'
 import { EXPEDITION_CONFIG } from '../data/challenges'
@@ -110,7 +111,7 @@ function applyPlanetBonus(
 
     // Zerion — Missões de prioridade high +6 XP
     case 'emergency_bonus':
-      return mission.priority === 'high'
+      return normalizePriority(mission.priority) === 'high'
         ? { xp: 6, credits: 0, note: 'Zerion: emergência respondida +6 XP' }
         : none
 
@@ -206,8 +207,9 @@ export function computeMissionReward(args: {
   const hoje = args.hoje ?? localDateISO()
   const lines: RewardLine[] = []
 
-  const baseXp = XP_BY_PRIORITY[mission.priority] ?? 10
-  const baseCredits = CREDITS_BY_PRIORITY[mission.priority] ?? 10
+  const priority = normalizePriority(mission.priority)
+  const baseXp = XP_BY_PRIORITY[priority]
+  const baseCredits = CREDITS_BY_PRIORITY[priority]
   lines.push({ label: 'Base', detail: `+${baseXp} XP · +${baseCredits} créditos` })
 
   const onTime = mission.due_date ? mission.due_date >= hoje : false
@@ -225,7 +227,7 @@ export function computeMissionReward(args: {
   // incidem sobre base + bônus de prazo, como sempre foi.
   const bonus = applyBonus(
     crewId,
-    mission as Mission,
+    { ...mission, priority } as Mission,
     baseXp + onTimeXp,
     baseCredits + onTimeCredits,
     allMissions,
@@ -260,7 +262,7 @@ export function computeMissionReward(args: {
   const missionType: MissionType = mission.type ?? 'operacao'
   const resourceKey = MISSION_TYPE_RESOURCE[missionType]
   const resourceAmount =
-    RESOURCE_BY_TYPE_PRIORITY[missionType][mission.priority] + (onTime ? 2 : 0)
+    RESOURCE_BY_TYPE_PRIORITY[missionType][priority] + (onTime ? 2 : 0)
   lines.push({
     label: RESOURCE_LABEL[resourceKey],
     detail: `+${resourceAmount} ${RESOURCE_LABEL[resourceKey].toLowerCase()}`,
