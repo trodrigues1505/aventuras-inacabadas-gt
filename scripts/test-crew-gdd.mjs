@@ -4,7 +4,13 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 
+// crew.ts importa normalizePriority de gameConfig; no teste (data URL)
+// injeta a função real extraída de gameConfig.ts no lugar do import.
+const gameConfigSource = readFileSync(new URL('../src/data/gameConfig.ts', import.meta.url), 'utf8')
+const normalizePrioritySrc = gameConfigSource.match(
+  /export function normalizePriority[\s\S]*?\n}\n/)[0].replace('export ', '')
 const source = readFileSync(new URL('../src/data/crew.ts', import.meta.url), 'utf8')
+  .replace(/import \{ normalizePriority \} from '.\/gameConfig'\n/, normalizePrioritySrc + '\n')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 })
@@ -106,3 +112,77 @@ assert.deepEqual(applyBonus(null, missao(), 20, 20, [], hoje), { xp: 0, credits:
 for (const m of CREW) assert.ok(m.perk?.length > 0, `perk ${m.id}`)
 
 console.log('test-crew-gdd: todos os testes passaram')
+
+// ─── Regressão 15/dez/2026: bônus não entrava no cálculo publicado ──
+// Dani no posto + missão de prioridade alta previu/pagou só a base
+// (+25 XP), sem linha de tripulante. O cálculo real (prévia e
+// pagamento) é computeMissionReward — o teste roda ELE, não só o
+// applyBonus isolado, e cobre os ids/prioridades não-canônicos que
+// podem vir do banco/backup (nome, caixa, papel, 'alta').
+const transpile = (src) => ts.transpileModule(src, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const loadModule = async (src) => import(`data:text/javascript,${encodeURIComponent(src)}`)
+
+const gameConfig = await loadModule(transpile(
+  readFileSync(new URL('../src/data/gameConfig.ts', import.meta.url), 'utf8')))
+
+const missionServiceSource = readFileSync(
+  new URL('../src/services/missionService.ts', import.meta.url), 'utf8')
+// Remove os imports (supabase/serviços) e injeta só o que o cálculo usa.
+const missionServiceBody = missionServiceSource.replace(/^import[\s\S]*?from\s+'[^']+'\n/gm, '')
+const missionService = await loadModule(transpile(`
+  const supabase = { from: () => { throw new Error('sem banco no teste') } }
+  const localDateISO = () => '2026-12-15'
+  const nextDueDate = () => null
+  const growCrewAttribute = async () => { throw new Error('sem banco no teste') }
+  const EXPEDITION_CONFIG = { planetAffectedXpPenalty: 0.15 }
+  const { CREDITS_BY_PRIORITY, CREDITS_ON_TIME_BONUS, XP_BY_PRIORITY,
+    XP_ON_TIME_BONUS, RESOURCE_BY_TYPE_PRIORITY, MISSION_TYPE_RESOURCE } = ${JSON.stringify({
+      CREDITS_BY_PRIORITY: gameConfig.CREDITS_BY_PRIORITY,
+      CREDITS_ON_TIME_BONUS: gameConfig.CREDITS_ON_TIME_BONUS,
+      XP_BY_PRIORITY: gameConfig.XP_BY_PRIORITY,
+      XP_ON_TIME_BONUS: gameConfig.XP_ON_TIME_BONUS,
+      RESOURCE_BY_TYPE_PRIORITY: gameConfig.RESOURCE_BY_TYPE_PRIORITY,
+      MISSION_TYPE_RESOURCE: gameConfig.MISSION_TYPE_RESOURCE,
+    })}
+  const getXpRequiredForLevelFn = ${gameConfig.getXpRequiredForLevel.toString()}
+  const normalizePriority = ${gameConfig.normalizePriority.toString()}
+  const applyBonus = ${applyBonus.toString()}
+  ${source.match(/const CREW_ALIASES[\s\S]*?\n}\n/)[0]}
+  ${source.match(/function normalizeCrewKey[\s\S]*?\n}\n/)[0]}
+  const findCrew = ${crew.findCrew.toString()}
+  const CREW = ${JSON.stringify(CREW)}
+  ${missionServiceBody}
+`.replace('const getXpRequiredForLevelFn', 'const getXpRequiredForLevel')))
+
+const { computeMissionReward } = missionService
+const alta = { id: 'm-alta', priority: 'high', type: 'operacao', due_date: null,
+  estimated_minutes: null, recurrence: null, world_id: null }
+for (const crewId of ['dani', 'Dani', ' dani ', 'engenharia', 'Engenheira-Chefe']) {
+  const r = computeMissionReward({ mission: alta, crewId, traitKey: null,
+    planetAffected: false, allMissions: [], hoje })
+  assert.equal(r.xp, 33, `Dani (${crewId}) alta: 25 base + 8 bônus`)
+  assert.ok(r.lines.some((l) => l.label === 'Tripulante ativo' && l.detail.includes('+8 XP')),
+    `linha do bônus no breakdown (${crewId})`)
+}
+for (const priority of ['alta', 'Alta', 'HIGH']) {
+  const r = computeMissionReward({ mission: { ...alta, priority }, crewId: 'dani',
+    traitKey: null, planetAffected: false, allMissions: [], hoje })
+  assert.equal(r.xp, 33, `prioridade ${priority}: 25 base + 8 bônus`)
+}
+// Todos os tripulantes no cálculo real, cada um na sua condição.
+const casos = [
+  ['iakop', {}, 15, 18], ['aadan', {}, 15, 18], ['kira', {}, 17, 15],
+  ['connor', { due_date: hoje }, 26, 20], ['blanche', { world_id: 'w1' }, 27, 15],
+]
+for (const [crewId, extra, xp, credits] of casos) {
+  const r = computeMissionReward({
+    mission: { id: 'm1', priority: 'mid', type: 'operacao', due_date: null,
+      estimated_minutes: null, recurrence: null, world_id: null, ...extra },
+    crewId, traitKey: null, planetAffected: false, allMissions: [], hoje })
+  assert.equal(r.xp, xp, `${crewId} xp`)
+  assert.equal(r.credits, credits, `${crewId} créditos`)
+  assert.ok(r.lines.some((l) => l.label === 'Tripulante ativo'), `${crewId} linha`)
+}
+console.log('test-crew-gdd: regressão do bônus no cálculo real passou')

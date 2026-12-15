@@ -23,6 +23,24 @@ export const CREDITS_BY_PRIORITY: Record<Priority, number> = {
 export const XP_ON_TIME_BONUS = 5
 export const CREDITS_ON_TIME_BONUS = 5
 
+/**
+ * Prioridade gravada pode vir não-canônica (backup antigo, importação,
+ * edição manual no banco): 'alta'/'Alta'/'HIGH'/'medium'/'média'…
+ * Sem normalizar, a base caía no fallback e a condição do bônus da
+ * Dani (`priority === 'high'`) nunca casava. Todo cálculo de
+ * recompensa passa por aqui.
+ */
+export function normalizePriority(raw: string | null | undefined): Priority {
+  const key = (raw ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+  if (key === 'high' || key === 'alta' || key === 'alto') return 'high'
+  if (key === 'low' || key === 'baixa' || key === 'baixo') return 'low'
+  return 'mid'
+}
+
 export const PRIORITY_LABEL: Record<Priority, string> = {
   low: 'Baixa',
   mid: 'Média',
