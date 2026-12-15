@@ -8,7 +8,7 @@ import { useGame } from '../../hooks/GameProvider'
 import { useToast } from '../../hooks/ToastProvider'
 import { attrValue, useCrewRoster } from '../../hooks/useCrewRoster'
 import { usePlayerRefresh } from '../../hooks/usePlayerRefresh'
-import { BRIDGE_APPROACH, EXPEDITION_CONFIG, RESOURCE_LABEL } from '../../data/challenges'
+import { BRIDGE_APPROACH, EXPEDITION_CONFIG, RESOURCE_LABEL, approachAttribute } from '../../data/challenges'
 import { ATTRIBUTE_LABEL, findCrew, type AttributeKey } from '../../data/crew'
 import { repairHull, rollBridgeChallenge } from '../../services/challengeService'
 import {
@@ -207,7 +207,7 @@ export function BridgeView({ b, gone }: { b: BridgeChallenge; gone: boolean }) {
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="text-[13.5px] font-medium text-text">{m?.label ?? a.key}</span>
-                          <span className="text-[12px] text-faint">usa {ATTRIBUTE_LABEL[a.attr]}</span>
+                          <span className="text-[12px] text-faint">usa {ATTRIBUTE_LABEL[approachAttribute(a.key) ?? a.attr]}</span>
                           <Badge tone={RISK_TONE[m?.risk ?? 'médio']}>risco {m?.risk ?? 'médio'}</Badge>
                         </span>
                         <span className="mt-0.5 block text-[12px] text-muted">{m?.use}</span>

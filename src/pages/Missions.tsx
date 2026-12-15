@@ -54,7 +54,7 @@ import {
   type MissionDraft,
 } from '../services/missionService'
 import { ACCENT, PRIORITY_LABEL } from '../data/gameConfig'
-import { ATTRIBUTE_LABEL } from '../data/crew'
+import { ATTRIBUTE_LABEL, formatModifier } from '../data/crew'
 import { localDateISO } from '../lib/date'
 import { nextDueDate, shortDate } from '../lib/recurrence'
 import type { Mission, MissionLink, MissionStatus, MissionType, Priority, Recurrence, Subtask, Tag as TagType, World } from '../types/database'
@@ -220,7 +220,7 @@ export default function Missions() {
       }
       if (result.attributeLevelUp) {
         const { attribute, newValue } = result.attributeLevelUp
-        toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${newValue}!`)
+        toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${formatModifier(newValue)}!`)
       }
     } catch (e) {
       toast('error', e instanceof Error ? e.message : 'Não foi possível concluir.')
@@ -453,7 +453,7 @@ export default function Missions() {
                         else if (result.xpGained > 0) toast('reward', rewardToastText(result))
                         if (result.attributeLevelUp) {
                           const { attribute, newValue } = result.attributeLevelUp
-                          toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${newValue}!`)
+                          toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${formatModifier(newValue)}!`)
                         }
                       } catch (err) { toast('error', err instanceof Error ? err.message : 'Erro') }
                       finally { setPending(null) }

@@ -3,7 +3,7 @@ import { Badge } from '../Bits'
 import { useAuth } from '../../hooks/AuthProvider'
 import { useChallenges } from '../../hooks/ChallengeProvider'
 import { useGame } from '../../hooks/GameProvider'
-import { APPROACH, BRIDGE_APPROACH } from '../../data/challenges'
+import { APPROACH, BRIDGE_APPROACH, approachAttribute } from '../../data/challenges'
 import { ATTRIBUTE_LABEL } from '../../data/crew'
 import { expeditionCost } from '../../services/expeditionRules'
 import type {
@@ -63,7 +63,7 @@ export function FieldCard({ c }: { c: FieldChallenge }) {
     return {
       key: a.key,
       label: meta?.label ?? a.key,
-      attr: ATTRIBUTE_LABEL[a.attr],
+      attr: ATTRIBUTE_LABEL[approachAttribute(a.key) ?? a.attr],
       risk: meta?.risk ?? 'médio',
     }
   })
@@ -155,7 +155,7 @@ export function BridgeCard({ b }: { b: BridgeChallenge }) {
     return {
       key: a.key,
       label: meta?.label ?? a.key,
-      attr: ATTRIBUTE_LABEL[a.attr],
+      attr: ATTRIBUTE_LABEL[approachAttribute(a.key) ?? a.attr],
       risk: meta?.risk ?? 'médio',
     }
   })

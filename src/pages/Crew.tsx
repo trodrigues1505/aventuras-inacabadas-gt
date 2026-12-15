@@ -5,11 +5,9 @@ import { ConfirmDialog } from '../components/Bits'
 import { useAuth } from '../hooks/AuthProvider'
 import { useToast } from '../hooks/ToastProvider'
 import { setCrew, ensureCrewSeeded, healCrewMember, type CrewAttributes } from '../services/crewService'
-import { CREW, findCrew, ATTRIBUTE_LABEL, type CrewMember, type AttributeKey } from '../data/crew'
+import { CREW, findCrew, ATTRIBUTE_LABEL, ATTRIBUTE_ORDER, formatModifier, type CrewMember } from '../data/crew'
 import { ACCENT } from '../data/gameConfig'
 import type { WorldAccent } from '../types/database'
-
-const ATTRIBUTE_ORDER: AttributeKey[] = ['for', 'agi', 'tec', 'int', 'inf', 'per']
 
 // Pontos de XP para o próximo nível, no multiplicador de 100% —
 // mesma tabela usada na RPC grow_crew_attribute (SQL). Só para
@@ -154,7 +152,7 @@ export default function Crew() {
         open={confirming !== null}
         busy={busy}
         title={`Trocar ${current?.name} por ${confirming?.name}?`}
-        message="O progresso que você já acumulou continua intacto — muda apenas o bônus aplicado daqui em diante."
+        message="O progresso que você já acumulou continua intacto — muda apenas qual atributo cresce nas suas missões daqui em diante."
         confirmLabel="Trocar"
         onConfirm={() => confirming && choose(confirming)}
         onCancel={() => setConfirming(null)}
@@ -247,14 +245,14 @@ function CrewCard({
           "{member.line}"
         </p>
 
-        {/* Bônus passivo */}
+        {/* Especialidade (GDD v4.1: sem bônus passivo de posto) */}
         <div className="mt-4 flex items-start gap-2 rounded-[10px] bg-raised px-3.5 py-3">
           <Sparkles size={13} className="mt-0.5 shrink-0 text-ember" aria-hidden />
           <div>
             <p className="mb-0.5 text-[11px] font-medium text-faint uppercase tracking-wide">
-              Bônus passivo
+              Especialidade
             </p>
-            <p className="text-[12px] leading-relaxed text-muted">{member.perk}</p>
+            <p className="text-[12px] leading-relaxed text-muted">{member.specialty}</p>
           </div>
         </div>
 
@@ -263,8 +261,8 @@ function CrewCard({
         {attrs && (
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5">
             {ATTRIBUTE_ORDER.map((key) => {
-              const value = attrs[key]
-              const xp = attrs[`${key}_xp` as const]
+              const value = attrs.values[key]
+              const xp = attrs.xp[key]
               const isMain = key === member.mainAttribute
               return (
                 <div key={key} className="space-y-1">
@@ -277,7 +275,7 @@ function CrewCard({
                       {isMain && <Star size={9} className="fill-current" aria-hidden />}
                       {ATTRIBUTE_LABEL[key]}
                     </span>
-                    <span className="tabular-nums text-faint">{value}</span>
+                    <span className="tabular-nums text-faint">{formatModifier(value)}</span>
                   </div>
                   <div className="h-1 w-full overflow-hidden rounded-full bg-raised">
                     <div

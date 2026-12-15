@@ -89,7 +89,7 @@ export default function Dashboard() {
           <Users size={17} className="shrink-0 text-azure" aria-hidden />
           <p className="flex-1 text-[13px] text-text">
             O posto ao seu lado na ponte está vazio.{' '}
-            <span className="text-muted">Escolher um tripulante muda o que você ganha por missão.</span>
+            <span className="text-muted">Escolher um tripulante muda qual atributo cresce nas suas missões.</span>
           </p>
           <ArrowRight size={15} className="shrink-0 text-azure" aria-hidden />
         </Link>
@@ -262,7 +262,7 @@ export default function Dashboard() {
               <div className="w-full rounded-[10px] bg-raised px-3.5 py-3">
                 <div className="flex items-start gap-2">
                   <Sparkles size={13} className="mt-0.5 shrink-0 text-ember" aria-hidden />
-                  <p className="text-[12px] leading-relaxed text-muted">{crew.perk}</p>
+                  <p className="text-[12px] leading-relaxed text-muted">{crew.specialty}</p>
                 </div>
               </div>
               <Link to="/tripulacao" className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-text transition-colors duration-150 hover:bg-raised">

@@ -1,14 +1,13 @@
 import { Check, HeartPulse } from 'lucide-react'
 import { CrewAvatar } from '../CrewAvatar'
 import { ACCENT } from '../../data/gameConfig'
-import { ATTRIBUTE_LABEL, CREW, type AttributeKey } from '../../data/crew'
+import { ATTRIBUTE_LABEL, ATTRIBUTE_ORDER, CREW, formatModifier, type AttributeKey } from '../../data/crew'
 import { isAvailable } from '../../hooks/useCrewRoster'
 import type { CrewAttributes } from '../../services/crewService'
 import type { WorldAccent } from '../../types/database'
 import { formatLeft } from './parts'
 
-const ORDER: AttributeKey[] = ['for', 'agi', 'tec', 'int', 'inf', 'per']
-const SHORT: Record<AttributeKey, string> = { for: 'FOR', agi: 'AGI', tec: 'TÉC', int: 'INT', inf: 'INF', per: 'PER' }
+const SHORT: Record<AttributeKey, string> = { for: 'FOR', agi: 'AGI', vig: 'VIG', int: 'INT', per: 'PER', car: 'CAR' }
 
 /**
  * Escolha dos 3 tripulantes. O mapa fica à vista ao lado/acima: `focus`
@@ -83,13 +82,13 @@ export function TeamPicker({
                   </span>
                 ) : (
                   <span className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] tabular-nums">
-                    {ORDER.map((a) => (
+                    {ATTRIBUTE_ORDER.map((a) => (
                       <span
                         key={a}
                         title={ATTRIBUTE_LABEL[a]}
                         className={focus.includes(a) ? 'font-semibold text-azure' : 'text-faint'}
                       >
-                        {SHORT[a]} {row ? row[a] : '–'}
+                        {SHORT[a]} {row ? formatModifier(row.values[a]) : '–'}
                       </span>
                     ))}
                   </span>
