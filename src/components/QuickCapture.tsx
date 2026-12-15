@@ -84,7 +84,7 @@ export function QuickCapture({ worldId }: { worldId?: string | null }) {
         onKeyDown={(e) => e.key === 'Enter' && submit()}
         placeholder="Captura rápida: o que precisa ser feito? Enter registra."
         aria-label="Captura rápida de missão"
-        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-text placeholder:text-faint focus:outline-none"
+        className="min-h-11 min-w-0 flex-1 bg-transparent text-[13.5px] text-text placeholder:text-faint focus:outline-none md:min-h-0"
       />
       <kbd className="hidden shrink-0 rounded-[6px] border border-line bg-raised px-1.5 py-0.5 text-[10px] text-faint sm:block">
         n
@@ -93,7 +93,7 @@ export function QuickCapture({ worldId }: { worldId?: string | null }) {
         type="button"
         onClick={submit}
         disabled={!title.trim() || busy}
-        className="flex shrink-0 items-center gap-1 rounded-[8px] bg-azure px-3 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="flex min-h-11 shrink-0 items-center gap-1 rounded-[8px] bg-azure px-3 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40 md:min-h-0"
       >
         <Plus size={13} aria-hidden />
         Registrar

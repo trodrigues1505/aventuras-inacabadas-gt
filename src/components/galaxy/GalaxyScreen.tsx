@@ -75,7 +75,7 @@ export function GalaxyScreen({ playerXP }: GalaxyScreenProps) {
     <div className="relative flex h-full flex-col overflow-hidden" style={{ background: '#060a14' }}>
 
       {/* Header */}
-      <div className="relative z-10 flex shrink-0 items-center justify-between px-5 py-3"
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-5"
         style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(6,10,20,0.7)', backdropFilter: 'blur(12px)' }}>
         <div className="flex items-center gap-3">
           <div className="flex h-7 w-7 items-center justify-center rounded-full"
@@ -114,10 +114,10 @@ export function GalaxyScreen({ playerXP }: GalaxyScreenProps) {
       </div>
 
       {/* Corpo */}
-      <div className="relative flex flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
 
         {/* Mapa — área principal */}
-        <div className="relative flex-1 overflow-hidden">
+        <div className="relative min-h-[42%] flex-1 overflow-hidden md:min-h-0">
           <GalaxyMap
             worlds={worlds}
             playerXP={playerXP}
@@ -129,8 +129,8 @@ export function GalaxyScreen({ playerXP }: GalaxyScreenProps) {
         </div>
 
         {/* Painel lateral — estilo da referência */}
-        <div className="relative z-10 flex w-80 shrink-0 flex-col overflow-hidden"
-          style={{ borderLeft: '1px solid rgba(255,255,255,0.06)', background: 'rgba(10,16,32,0.92)', backdropFilter: 'blur(16px)' }}>
+        <div className="relative z-10 flex max-h-[52%] w-full shrink-0 flex-col overflow-hidden md:max-h-none md:w-80"
+          style={{ borderLeft: '1px solid rgba(255,255,255,0.06)', borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(10,16,32,0.92)', backdropFilter: 'blur(16px)' }}>
           {selectedWorld
             ? <PlanetPanel
                 world={selectedWorld}
