@@ -4,6 +4,10 @@ import { useMemo } from 'react'
 import { Avatar } from '../layouts/AppShell'
 import { EmptyState } from '../components/Bits'
 import { ChallengesSection } from '../components/challenges/ChallengesSection'
+import { QuickCapture } from '../components/QuickCapture'
+import { MalhaBar } from '../components/MalhaBar'
+import { malhaByWorld } from '../lib/malha'
+import { localDateISO } from '../lib/date'
 import { useAuth } from '../hooks/AuthProvider'
 import { useGame } from '../hooks/GameProvider'
 import { ACCENT } from '../data/gameConfig'
@@ -23,12 +27,12 @@ export default function Dashboard() {
   const { worlds, missions, loading } = useGame()
 
   const stats = useMemo(() => {
-    const today = new Date().toDateString()
+    const hoje = localDateISO()
     const done = missions.filter((m) => m.status === 'done')
     return {
-      open: missions.filter((m) => m.status === 'open').length,
-      today: done.filter(
-        (m) => m.completed_at && new Date(m.completed_at).toDateString() === today,
+      open: missions.filter((m) => m.status !== 'done').length,
+      dueToday: missions.filter(
+        (m) => m.status !== 'done' && m.due_date !== null && m.due_date <= hoje,
       ).length,
       rate: missions.length ? Math.round((done.length / missions.length) * 100) : null,
       doneCount: done.length,
@@ -60,6 +64,8 @@ export default function Dashboard() {
     }, worlds[0])
   }, [worlds, missions])
 
+  const malha = useMemo(() => malhaByWorld(missions), [missions])
+
   if (!profile || !playerState) return null
 
   const crew = findCrew(playerState.crew_id)
@@ -88,12 +94,18 @@ export default function Dashboard() {
         </Link>
       )}
 
+      <div className="rise mb-6" style={{ animationDelay: '30ms' }}>
+        <QuickCapture />
+      </div>
+
       <ChallengesSection />
 
       <div className="rise mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" style={{ animationDelay: '60ms' }}>
         <StatCard icon={Globe2}     label="Planetas"  value={worlds.length}                                note="mapeados" />
         <StatCard icon={Radar}      label="Em aberto" value={stats.open}                                   note="missões ativas" />
-        <StatCard icon={Target}     label="Hoje"      value={stats.today}                                  note="concluídas" />
+        <Link to="/missoes?prazo=hoje" className="block transition-transform duration-150 hover:-translate-y-0.5" aria-label="Ver missões com prazo hoje e vencidas">
+          <StatCard icon={Target}   label="Prazo hoje" value={stats.dueToday}                              note="hoje e vencidas · ver lista" />
+        </Link>
         <StatCard icon={TrendingUp} label="Conclusão" value={stats.rate === null ? '—' : `${stats.rate}%`} note={`${stats.doneCount} de ${stats.total} missões concluídas`} />
       </div>
 
@@ -137,6 +149,7 @@ export default function Dashboard() {
                       {m.due_date && (
                         <span className="text-[11px] tabular-nums text-faint">
                           {new Date(`${m.due_date}T12:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}
+                          {m.due_time && ` · ${m.due_time.slice(0, 5)}`}
                         </span>
                       )}
                     </div>
@@ -185,16 +198,24 @@ export default function Dashboard() {
                   const done = mine.filter((m) => m.status === 'done').length
                   const p = mine.length ? Math.round((done / mine.length) * 100) : 0
                   const accent = ACCENT[w.accent] ?? ACCENT.azure
+                  const presence = malha.get(w.id)
                   return (
-                    <li key={w.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="text-[14px]" aria-hidden>{w.icon}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="mb-1 truncate text-[12px] font-medium text-text">{w.name}</p>
-                        <div className="h-1 overflow-hidden rounded-full bg-raised">
-                          <div className={`h-full rounded-full ${accent.bar}`} style={{ width: `${p}%` }} />
+                    <li key={w.id} className="px-4 py-2.5">
+                      <div className="flex items-center gap-3">
+                        <span className="text-[14px]" aria-hidden>{w.icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="mb-1 truncate text-[12px] font-medium text-text">{w.name}</p>
+                          <div className="h-1 overflow-hidden rounded-full bg-raised">
+                            <div className={`h-full rounded-full ${accent.bar}`} style={{ width: `${p}%` }} />
+                          </div>
                         </div>
+                        <span className="shrink-0 text-[11px] tabular-nums text-faint">{done}/{mine.length}</span>
                       </div>
-                      <span className="shrink-0 text-[11px] tabular-nums text-faint">{done}/{mine.length}</span>
+                      {presence && presence.value > 0 && (
+                        <div className="mt-2 pl-7">
+                          <MalhaBar presence={presence} compact />
+                        </div>
+                      )}
                     </li>
                   )
                 })}

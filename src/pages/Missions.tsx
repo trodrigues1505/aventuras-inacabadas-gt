@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
+  Bell,
   CalendarDays,
+  Check,
   ChevronRight,
   Clock,
   Maximize2,
@@ -13,6 +16,7 @@ import {
   Plus,
   Radar,
   RefreshCw,
+  Search,
   Tag,
   Trash2,
   X,
@@ -21,6 +25,7 @@ import { Button } from '../components/Button'
 import { Badge, ConfirmDialog, EmptyState } from '../components/Bits'
 import { Field, Input, Select, Textarea } from '../components/Field'
 import { Modal } from '../components/Modal'
+import { QuickCapture } from '../components/QuickCapture'
 import { useAuth } from '../hooks/AuthProvider'
 import { useGame } from '../hooks/GameProvider'
 import { useToast } from '../hooks/ToastProvider'
@@ -36,6 +41,7 @@ import {
   deleteMission,
   deleteLink,
   deleteSubtask,
+  listAllMissionTags,
   listLinks,
   listMissionTags,
   listSubtasks,
@@ -50,6 +56,7 @@ import {
 import { ACCENT, PRIORITY_LABEL } from '../data/gameConfig'
 import { ATTRIBUTE_LABEL } from '../data/crew'
 import { localDateISO } from '../lib/date'
+import { nextDueDate, shortDate } from '../lib/recurrence'
 import type { Mission, MissionLink, MissionStatus, MissionType, Priority, Recurrence, Subtask, Tag as TagType, World } from '../types/database'
 
 type KanbanCol = { key: MissionStatus; label: string; color: string; dot: string; sub: string; img: string }
@@ -84,7 +91,8 @@ const MISSION_TYPE_TOOLTIP: Record<MissionType, string> = {
 
 const BLANK: MissionDraft = {
   title: '', description: null, world_id: null,
-  priority: 'mid', type: 'operacao', due_date: null, estimated_minutes: null,
+  priority: 'mid', type: 'operacao', due_date: null, due_time: null, reminder: false,
+  estimated_minutes: null,
   recurrence: null, recurrence_days: null, depends_on: null,
 }
 
@@ -93,7 +101,16 @@ export default function Missions() {
   const { worlds, missions, putMission, dropMission, loading } = useGame()
   const toast = useToast()
 
+  const [searchParams, setSearchParams] = useSearchParams()
   const [worldFilter, setWorldFilter] = useState('')
+  const [query, setQuery] = useState('')
+  const [priorityFilter, setPriorityFilter] = useState('')
+  // prazo: '' | 'hoje' | 'semana' | 'vencidas' | 'sem-prazo'
+  const [dueFilter, setDueFilter] = useState(() => searchParams.get('prazo') ?? '')
+  const [tagFilter, setTagFilter] = useState('')
+  const [sortBy, setSortBy] = useState<'prazo' | 'prioridade' | 'criacao'>('prazo')
+  const [allTags, setAllTags] = useState<TagType[]>([])
+  const [missionTags, setMissionTags] = useState<Map<string, string[]>>(new Map())
   const [editing, setEditing] = useState<Mission | null>(null)
   const [composing, setComposing] = useState(false)
   const [removing, setRemoving] = useState<Mission | null>(null)
@@ -106,16 +123,55 @@ export default function Missions() {
   const [colOrder, setColOrder] = useState<string[]>(() => COLUMNS.map(c => c.key))
   const dragColRef = useRef<string | null>(null)
 
+  useEffect(() => {
+    if (!session?.user.id) return
+    listTags(session.user.id).then(setAllTags).catch(() => {})
+    listAllMissionTags().then(setMissionTags).catch(() => {})
+  }, [session?.user.id, missions.length])
+
+  const filtered = useMemo(() => {
+    const hoje = localDateISO()
+    const semana = localDateISO(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))
+    const q = query.trim().toLowerCase()
+    const list = missions.filter((m) => {
+      if (worldFilter && m.world_id !== worldFilter) return false
+      if (priorityFilter && m.priority !== priorityFilter) return false
+      if (tagFilter && !(missionTags.get(m.id) ?? []).includes(tagFilter)) return false
+      if (q && !`${m.title} ${m.description ?? ''}`.toLowerCase().includes(q)) return false
+      switch (dueFilter) {
+        case 'hoje':
+          return m.status !== 'done' && m.due_date !== null && m.due_date <= hoje
+        case 'semana':
+          return m.status !== 'done' && m.due_date !== null && m.due_date <= semana
+        case 'vencidas':
+          return m.status !== 'done' && m.due_date !== null && m.due_date < hoje
+        case 'sem-prazo':
+          return m.due_date === null
+        default:
+          return true
+      }
+    })
+    const prio = { high: 0, mid: 1, low: 2 } as const
+    return [...list].sort((a, b) => {
+      if (sortBy === 'prioridade') return prio[a.priority] - prio[b.priority]
+      if (sortBy === 'criacao') return a.created_at < b.created_at ? 1 : -1
+      // prazo: vencidas/hoje primeiro, sem prazo por último
+      if (a.due_date && b.due_date) return a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : prio[a.priority] - prio[b.priority]
+      if (a.due_date) return -1
+      if (b.due_date) return 1
+      return prio[a.priority] - prio[b.priority]
+    })
+  }, [missions, worldFilter, priorityFilter, tagFilter, missionTags, query, dueFilter, sortBy])
+
   const byStatus = useMemo(() => {
-    const filtered = worldFilter
-      ? missions.filter((m) => m.world_id === worldFilter)
-      : missions
     // Excluir missões em colunas custom (têm custom_column_id) das colunas fixas
     const noCustom = filtered.filter((m) => !(m as any).custom_column_id)
     return Object.fromEntries(
       COLUMNS.map((col) => [col.key, noCustom.filter((m) => m.status === col.key)]),
     ) as Record<MissionStatus, Mission[]>
-  }, [missions, worldFilter])
+  }, [filtered])
+
+  const agendaView = dueFilter === 'hoje' || dueFilter === 'semana'
 
   // Verifica se missão está bloqueada por dependência
   function isBlocked(mission: Mission): boolean {
@@ -142,6 +198,37 @@ export default function Missions() {
     }
   }
 
+  /** Concluir em 1 clique, de qualquer coluna — mesmo caminho da leva 1. */
+  async function complete(mission: Mission) {
+    if (!playerState || pending || isBlocked(mission) || mission.status === 'done') return
+    setPending(mission.id)
+    try {
+      const result = await toggleMission(mission, playerState, missions)
+      if ((mission as any).custom_column_id) {
+        const { supabase: sb } = await import('../lib/supabase')
+        await (sb.from('missions') as any).update({ custom_column_id: null }).eq('id', mission.id)
+        result.mission = { ...result.mission, custom_column_id: null } as any
+      }
+      putMission(result.mission)
+      applyPlayerState(result.state)
+      if (result.crewNote) toast('info', result.crewNote, result.crewId ?? undefined)
+      if (result.planetNote) toast('info', result.planetNote)
+      if (result.leveledUpTo) {
+        toast('reward', `Autonomia ${result.leveledUpTo}. A Andarilha alcança mais longe.`)
+      } else if (result.xpGained > 0) {
+        toast('reward', `+${result.xpGained} XP · +${result.creditsGained} créditos`)
+      }
+      if (result.attributeLevelUp) {
+        const { attribute, newValue } = result.attributeLevelUp
+        toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${newValue}!`)
+      }
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Não foi possível concluir.')
+    } finally {
+      setPending(null)
+    }
+  }
+
   async function advance(mission: Mission) {
     if (pending || isBlocked(mission)) return
     const cols = COLUMNS.map((c) => c.key)
@@ -150,28 +237,7 @@ export default function Missions() {
     const nextStatus = cols[idx + 1]
 
     if (nextStatus === 'done') {
-      if (!playerState) return
-      setPending(mission.id)
-      try {
-        const result = await toggleMission(mission, playerState, missions)
-        putMission(result.mission)
-        applyPlayerState(result.state)
-        if (result.crewNote) toast('info', result.crewNote, result.crewId ?? undefined)
-        if (result.planetNote) toast('info', result.planetNote)
-        if (result.leveledUpTo) {
-          toast('reward', `Autonomia ${result.leveledUpTo}. A Andarilha alcança mais longe.`)
-        } else if (result.xpGained > 0) {
-          toast('reward', `+${result.xpGained} XP · +${result.creditsGained} créditos`)
-        }
-        if (result.attributeLevelUp) {
-          const { attribute, newValue } = result.attributeLevelUp
-          toast('reward', `${ATTRIBUTE_LABEL[attribute as keyof typeof ATTRIBUTE_LABEL]} subiu para ${newValue}!`)
-        }
-      } catch (e) {
-        toast('error', e instanceof Error ? e.message : 'Não foi possível concluir.')
-      } finally {
-        setPending(null)
-      }
+      await complete(mission)
       return
     }
 
@@ -245,16 +311,58 @@ export default function Missions() {
 
   return (
     <main className="flex h-full min-h-0 flex-col">
-      {/* ── Filtros ──────────────────────────────────────── */}
-      <div className="mb-4 flex items-center gap-3 px-5 pt-4 md:px-10">
+      {/* ── Captura rápida + filtros ─────────────────────── */}
+      <div className="mb-3 px-5 pt-4 md:px-10">
+        <QuickCapture worldId={worldFilter || null} />
+      </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2 px-5 md:px-10">
+        <div className="relative">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar missão…"
+            aria-label="Buscar missão"
+            className="h-10 w-[180px] rounded-[10px] border border-line bg-surface pl-9 pr-3 text-[13px] text-text placeholder:text-faint focus:border-azure focus:outline-none focus:ring-[3px] focus:ring-azure/15"
+          />
+        </div>
         {worlds.length > 0 && (
-          <Select aria-label="Filtrar por planeta" value={worldFilter} onChange={(e) => setWorldFilter(e.target.value)} className="w-auto min-w-[160px]">
+          <Select aria-label="Filtrar por planeta" value={worldFilter} onChange={(e) => setWorldFilter(e.target.value)} className="w-auto min-w-[150px]">
             <option value="">Todos os planetas</option>
             {worlds.map((w) => (
               <option key={w.id} value={w.id}>{w.icon} {w.name}</option>
             ))}
           </Select>
         )}
+        <Select aria-label="Filtrar por prazo" value={dueFilter}
+          onChange={(e) => { setDueFilter(e.target.value); setSearchParams(e.target.value ? { prazo: e.target.value } : {}) }}
+          className="w-auto min-w-[130px]">
+          <option value="">Todos os prazos</option>
+          <option value="hoje">Hoje (e vencidas)</option>
+          <option value="semana">Próximos 7 dias</option>
+          <option value="vencidas">Vencidas</option>
+          <option value="sem-prazo">Sem prazo</option>
+        </Select>
+        <Select aria-label="Filtrar por prioridade" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="w-auto min-w-[130px]">
+          <option value="">Toda prioridade</option>
+          <option value="high">Alta</option>
+          <option value="mid">Média</option>
+          <option value="low">Baixa</option>
+        </Select>
+        {allTags.length > 0 && (
+          <Select aria-label="Filtrar por etiqueta" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="w-auto min-w-[130px]">
+            <option value="">Toda etiqueta</option>
+            {allTags.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </Select>
+        )}
+        <Select aria-label="Ordenar missões" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="w-auto min-w-[140px]">
+          <option value="prazo">Ordenar: prazo</option>
+          <option value="prioridade">Ordenar: prioridade</option>
+          <option value="criacao">Ordenar: criação</option>
+        </Select>
         <div className="ml-auto">
           <Button onClick={() => setComposing(true)} disabled={noWorlds}>
             <Plus size={15} aria-hidden />
@@ -274,6 +382,17 @@ export default function Missions() {
             note="Toda missão pertence a um planeta. Crie um em Planetas e volte aqui."
           />
         </div>
+      ) : agendaView ? (
+        <AgendaList
+          missions={filtered}
+          worlds={worlds}
+          pending={pending}
+          isBlocked={isBlocked}
+          allMissions={missions}
+          onComplete={complete}
+          onEdit={setEditing}
+          semana={dueFilter === 'semana'}
+        />
       ) : (
         <div className="min-h-0 flex-1 overflow-x-auto">
           <div className="flex h-full gap-3" style={{ minWidth: 'max(100%, 780px)' }}>
@@ -409,7 +528,7 @@ export default function Missions() {
                             pending={pending === mission.id} isDone={col.key === 'done'}
                             blocked={isBlocked(mission)}
                             blockedBy={missions.find((m) => m.id === mission.depends_on) ?? null}
-                            onAdvance={() => advance(mission)} onReopen={() => reopen(mission)} onEdit={() => setEditing(mission)}
+                            onAdvance={() => advance(mission)} onComplete={() => complete(mission)} onReopen={() => reopen(mission)} onEdit={() => setEditing(mission)}
                           />
                         ))
                       )}
@@ -427,10 +546,7 @@ export default function Missions() {
 
             {/* ── Colunas custom ── */}
             {customCols.map((cc) => {
-              const colMissions = (worldFilter
-                ? missions.filter(m => m.world_id === worldFilter)
-                : missions
-              ).filter(m => (m as any).custom_column_id === cc.id)
+              const colMissions = filtered.filter(m => (m as any).custom_column_id === cc.id)
 
               const isExpanded = expandedCol === cc.id
               const isCollapsed = expandedCol !== null && expandedCol !== cc.id
@@ -513,7 +629,7 @@ export default function Missions() {
                             pending={pending === mission.id} isDone={false}
                             blocked={isBlocked(mission)}
                             blockedBy={missions.find(m => m.id === mission.depends_on) ?? null}
-                            onAdvance={() => advance(mission)} onReopen={() => reopen(mission)} onEdit={() => setEditing(mission)}
+                            onAdvance={() => advance(mission)} onComplete={() => complete(mission)} onReopen={() => reopen(mission)} onEdit={() => setEditing(mission)}
                           />
                         ))
                       )}
@@ -582,11 +698,79 @@ export default function Missions() {
   )
 }
 
+// ─── Agenda: Hoje / Semana ───────────────────────────────────────
+// Lista agrupada por vencidas, hoje e próximos dias — a Ponte aponta
+// para cá pelo filtro de prazo. Concluir continua em 1 clique.
+
+function AgendaList({
+  missions, worlds, pending, isBlocked, allMissions, onComplete, onEdit, semana,
+}: {
+  missions: Mission[]
+  worlds: World[]
+  pending: string | null
+  isBlocked: (m: Mission) => boolean
+  allMissions: Mission[]
+  onComplete: (m: Mission) => void
+  onEdit: (m: Mission) => void
+  semana: boolean
+}) {
+  const hoje = localDateISO()
+  const groups: { label: string; items: Mission[] }[] = [
+    { label: 'Vencidas — a Malha observa, sem pressa', items: missions.filter((m) => m.due_date && m.due_date < hoje) },
+    { label: 'Hoje', items: missions.filter((m) => m.due_date === hoje) },
+    ...(semana
+      ? [{ label: 'Próximos 7 dias', items: missions.filter((m) => m.due_date && m.due_date > hoje) }]
+      : []),
+  ]
+  const total = groups.reduce((n, g) => n + g.items.length, 0)
+
+  if (total === 0) {
+    return (
+      <div className="rounded-[16px] border border-line bg-surface">
+        <EmptyState
+          icon={Radar}
+          title={semana ? 'Semana livre no registro de bordo' : 'Nada para hoje'}
+          note="Nenhuma missão com prazo neste período. A Andarilha segue em voo tranquilo."
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+      {groups.filter((g) => g.items.length > 0).map((g) => (
+        <section key={g.label} className="mb-5">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-faint">
+            {g.label} · {g.items.length}
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {g.items.map((mission) => (
+              <KanbanCard
+                key={mission.id}
+                mission={mission}
+                world={worlds.find((w) => w.id === mission.world_id) ?? null}
+                pending={pending === mission.id}
+                isDone={false}
+                blocked={isBlocked(mission)}
+                blockedBy={allMissions.find((m) => m.id === mission.depends_on) ?? null}
+                onAdvance={() => {}}
+                onComplete={() => onComplete(mission)}
+                onReopen={() => {}}
+                onEdit={() => onEdit(mission)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
 // ─── Kanban Card ─────────────────────────────────────────────────
 
 function KanbanCard({
   mission, world, pending, isDone, blocked, blockedBy,
-  onAdvance, onReopen, onEdit,
+  onAdvance, onComplete, onReopen, onEdit,
 }: {
   mission: Mission
   world: World | null
@@ -595,6 +779,7 @@ function KanbanCard({
   blocked: boolean
   blockedBy: Mission | null
   onAdvance: () => void
+  onComplete: () => void
   onReopen: () => void
   onEdit: () => void
 }) {
@@ -625,11 +810,25 @@ function KanbanCard({
         </div>
       )}
 
-      <p className={`text-[13px] font-medium leading-snug ${
-        isDone ? 'text-faint line-through' : blocked ? 'text-muted' : 'text-text'
-      }`}>
-        {mission.title}
-      </p>
+      <div className="flex items-start gap-2">
+        {!isDone && (
+          <button
+            type="button"
+            onClick={onComplete}
+            disabled={pending || blocked}
+            aria-label={`Concluir ${mission.title}`}
+            title="Concluir missão"
+            className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border border-line text-transparent transition-all duration-150 hover:border-good hover:bg-good hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Check size={11} aria-hidden />
+          </button>
+        )}
+        <p className={`text-[13px] font-medium leading-snug ${
+          isDone ? 'text-faint line-through' : blocked ? 'text-muted' : 'text-text'
+        }`}>
+          {mission.title}
+        </p>
+      </div>
 
       {world && accent && (
         <div className="flex flex-col gap-0.5">
@@ -659,13 +858,21 @@ function KanbanCard({
           </Badge>
         )}
         {mission.due_date && (
-          <span className={`flex items-center gap-1 text-[11px] ${
-            overdue ? 'font-medium text-bad' : 'text-faint'
-          }`}>
+          <span
+            title={overdue ? 'Prazo passou — a Malha observa este planeta, sem alarme.' : undefined}
+            className={`flex items-center gap-1 text-[11px] ${
+              overdue ? 'font-medium text-muted' : 'text-faint'
+            }`}
+          >
             <CalendarDays size={11} aria-hidden />
-            {new Date(`${mission.due_date}T12:00`).toLocaleDateString('pt-BR', {
-              day: '2-digit', month: 'short',
-            })}
+            {shortDate(mission.due_date)}
+            {mission.due_time && <> · {mission.due_time.slice(0, 5)}</>}
+            {overdue && <span className="text-faint">· vencida</span>}
+          </span>
+        )}
+        {mission.reminder && mission.due_date && mission.due_time && !isDone && (
+          <span title="Lembrete ligado neste navegador" className="flex items-center text-faint">
+            <Bell size={11} aria-label="Lembrete ligado" />
           </span>
         )}
         {mission.estimated_minutes && (
@@ -678,6 +885,9 @@ function KanbanCard({
           <span className="flex items-center gap-1 text-[11px] text-faint">
             <RefreshCw size={10} aria-hidden />
             {RECURRENCE_LABEL[mission.recurrence]}
+            {mission.due_date && (
+              <>· próxima {shortDate(nextDueDate(mission.due_date, mission.recurrence, mission.recurrence_days))}</>
+            )}
           </span>
         )}
       </div>
@@ -745,6 +955,8 @@ function MissionForm({
       priority: mission.priority,
       type: (mission as Mission & { type?: import('../types/database').MissionType }).type ?? 'operacao' as import('../types/database').MissionType,
       due_date: mission.due_date,
+      due_time: mission.due_time ?? null,
+      reminder: mission.reminder ?? false,
       estimated_minutes: mission.estimated_minutes,
       recurrence: mission.recurrence,
       recurrence_days: mission.recurrence_days,
@@ -1008,11 +1220,47 @@ function MissionForm({
                   id={id}
                   type="date"
                   value={draft.due_date ?? ''}
-                  onChange={(e) => setDraft({ ...draft, due_date: e.target.value || null })}
+                  onChange={(e) => setDraft({
+                    ...draft,
+                    due_date: e.target.value || null,
+                    reminder: e.target.value ? draft.reminder : false,
+                  })}
                 />
               )}
             </Field>
 
+            <Field label="Hora" hint="Opcional — junto do prazo.">
+              {(id) => (
+                <Input
+                  id={id}
+                  type="time"
+                  value={draft.due_time ?? ''}
+                  onChange={(e) => setDraft({
+                    ...draft,
+                    due_time: e.target.value || null,
+                    due_date: e.target.value && !draft.due_date ? localDateISO() : draft.due_date,
+                    reminder: e.target.value ? draft.reminder : false,
+                  })}
+                />
+              )}
+            </Field>
+          </div>
+
+          <label className={`flex items-center gap-2 text-[13px] ${draft.due_date && draft.due_time ? 'text-text' : 'text-faint'}`}>
+            <input
+              type="checkbox"
+              checked={draft.reminder}
+              disabled={!draft.due_date || !draft.due_time}
+              onChange={(e) => setDraft({ ...draft, reminder: e.target.checked })}
+              className="size-4 accent-[#3f63e8] disabled:opacity-40"
+            />
+            Lembrar neste navegador na data e hora do prazo
+            {(!draft.due_date || !draft.due_time) && (
+              <span className="text-[11px]">(defina prazo e hora)</span>
+            )}
+          </label>
+
+          <div className="grid grid-cols-2 gap-3">
             <Field label="Estimativa">
               {(id) => (
                 <Input
@@ -1031,7 +1279,12 @@ function MissionForm({
           </div>
 
           {/* Recorrência */}
-          <Field label="Recorrência" hint="Opcional — a missão se recria ao ser concluída.">
+          <Field
+            label="Recorrência"
+            hint={draft.recurrence
+              ? `A missão se recria ao ser concluída. ${draft.due_date ? `Próxima ocorrência após concluir: ${shortDate(nextDueDate(draft.due_date, draft.recurrence, draft.recurrence_days))}.` : ''}`
+              : 'Opcional — a missão se recria ao ser concluída.'}
+          >
             {(id) => (
               <Select
                 id={id}
@@ -1040,6 +1293,9 @@ function MissionForm({
                   ...draft,
                   recurrence: (e.target.value as Recurrence) || null,
                   recurrence_days: e.target.value === 'custom' ? 1 : null,
+                  // Recorrência sem data inicial fica órfã: assume hoje,
+                  // visível no campo Prazo, em vez de inventar depois.
+                  due_date: e.target.value && !draft.due_date ? localDateISO() : draft.due_date,
                 })}
               >
                 <option value="">Não repete</option>
