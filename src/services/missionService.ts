@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { localDateISO } from '../lib/date'
+import { nextDueDate } from '../lib/recurrence'
 import type {
   Mission,
   MissionLink,
@@ -33,6 +34,8 @@ export type MissionDraft = {
   priority: Priority
   type: import('../types/database').MissionType
   due_date: string | null
+  due_time: string | null
+  reminder: boolean
   estimated_minutes: number | null
   recurrence: Recurrence | null
   recurrence_days: number | null
@@ -350,11 +353,14 @@ export async function createMission(
 ): Promise<Mission> {
   // Créditos calculados automaticamente — usuário não edita
   const reward = CREDITS_BY_PRIORITY[draft.priority]
-  const { data, error } = await supabase
-    .from('missions')
-    .insert({ ...draft, user_id: userId, status: 'open', reward, type: draft.type ?? 'operacao' })
-    .select()
-    .single()
+  const row = { ...draft, user_id: userId, status: 'open' as const, reward, type: draft.type ?? 'operacao' }
+  let { data, error } = await supabase.from('missions').insert(row).select().single()
+  if (error && (draft.due_time || draft.reminder)) {
+    // Migration 003 ainda não aplicada: registra sem hora/lembrete em
+    // vez de perder a missão inteira.
+    const { due_time: _t, reminder: _r, ...rest } = row
+    ;({ data, error } = await supabase.from('missions').insert(rest).select().single())
+  }
   if (error) throw error
   // Incrementar contador de missões do planeta
   await adjustPlanetCounter(draft.world_id, userId, 'missions_total', 1)
@@ -370,12 +376,22 @@ export async function updateMission(
   const patch: any = update.priority
     ? { ...update, reward: CREDITS_BY_PRIORITY[update.priority] }
     : update
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('missions')
     .update(patch)
     .eq('id', id)
     .select()
     .single()
+  if (error && ('due_time' in patch || 'reminder' in patch)) {
+    // Migration 003 ainda não aplicada: salva o resto sem hora/lembrete.
+    const { due_time: _t, reminder: _r, ...rest } = patch
+    ;({ data, error } = await supabase
+      .from('missions')
+      .update(rest)
+      .eq('id', id)
+      .select()
+      .single())
+  }
   if (error) throw error
   return data as Mission
 }
@@ -597,34 +613,31 @@ export async function toggleMission(
   }
 }
 
-function nextDueDate(current: string | null, recurrence: Recurrence, days: number | null): string {
-  const base = current ? new Date(`${current}T12:00`) : new Date()
-  switch (recurrence) {
-    case 'daily':   base.setDate(base.getDate() + 1); break
-    case 'weekly':  base.setDate(base.getDate() + 7); break
-    case 'monthly': base.setMonth(base.getMonth() + 1); break
-    case 'custom':  base.setDate(base.getDate() + (days ?? 1)); break
-  }
-  return localDateISO(base)
-}
-
 async function spawnNextRecurrence(mission: Mission): Promise<void> {
   const next = nextDueDate(mission.due_date, mission.recurrence!, mission.recurrence_days)
   const reward = CREDITS_BY_PRIORITY[mission.priority]
-  await supabase.from('missions').insert({
+  const row = {
     user_id: mission.user_id,
     world_id: mission.world_id,
     title: mission.title,
     description: mission.description,
     priority: mission.priority,
-    status: 'open',
+    status: 'open' as const,
+    type: mission.type ?? 'operacao',
     due_date: next,
+    due_time: mission.due_time ?? null,
+    reminder: mission.reminder ?? false,
     reward,
     estimated_minutes: mission.estimated_minutes,
     recurrence: mission.recurrence,
     recurrence_days: mission.recurrence_days,
     depends_on: null,
-  })
+  }
+  const { error } = await supabase.from('missions').insert(row)
+  if (error && (row.due_time || row.reminder)) {
+    const { due_time: _t, reminder: _r, ...rest } = row
+    await supabase.from('missions').insert(rest)
+  }
   await adjustPlanetCounter(mission.world_id, mission.user_id, 'missions_total', 1)
 }
 
@@ -741,4 +754,17 @@ export async function createLink(
 export async function deleteLink(id: string): Promise<void> {
   const { error } = await supabase.from('mission_links').delete().eq('id', id)
   if (error) throw error
+}
+
+/** Mapa missão → tags de todas as missões do capitão (filtro por etiqueta). */
+export async function listAllMissionTags(): Promise<Map<string, string[]>> {
+  const { data, error } = await supabase.from('mission_tags').select('mission_id, tag_id')
+  if (error) throw error
+  const map = new Map<string, string[]>()
+  for (const row of (data ?? []) as { mission_id: string; tag_id: string }[]) {
+    const list = map.get(row.mission_id) ?? []
+    list.push(row.tag_id)
+    map.set(row.mission_id, list)
+  }
+  return map
 }

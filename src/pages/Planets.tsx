@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Globe2, Map, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useGalaxy } from '../hooks/useGalaxy'
 import { useAuth } from '../hooks/AuthProvider'
+import { useGame } from '../hooks/GameProvider'
+import { MalhaBar } from '../components/MalhaBar'
+import { malhaByWorld } from '../lib/malha'
 import type { WorldWithStatus } from '../types/galaxy'
 
 function planetBanner(slug: string): string {
@@ -14,6 +17,8 @@ function planetBanner(slug: string): string {
 export default function Planets() {
   const { playerState } = useAuth()
   const { worlds, loading } = useGalaxy(playerState?.xp ?? 0)
+  const { missions } = useGame()
+  const malha = useMemo(() => malhaByWorld(missions), [missions])
   const [selected, setSelected] = useState<WorldWithStatus | null>(null)
 
   const explored = worlds.filter(w => w.status === 'colonized')
@@ -78,6 +83,7 @@ export default function Planets() {
                   {/* Banner */}
                   <div className="relative h-28 overflow-hidden bg-raised">
                     <img src={planetBanner(world.slug)} alt={world.name}
+                      style={{ filter: `grayscale(${(malha.get(world.id)?.value ?? 0) / 100})` }}
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}/>
                     <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-surface to-transparent"/>
@@ -100,6 +106,11 @@ export default function Planets() {
                     </div>
                     <ChevronRight size={16} className="shrink-0 text-faint transition-transform group-hover:translate-x-0.5"/>
                   </div>
+                  {malha.get(world.id) && (
+                    <div className="px-4 pb-3">
+                      <MalhaBar presence={malha.get(world.id)!} compact />
+                    </div>
+                  )}
                 </button>
               )
             })}
@@ -110,6 +121,7 @@ export default function Planets() {
             <div className="sticky top-8 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
               <div className="relative h-40 overflow-hidden bg-raised">
                 <img src={planetBanner(spotlight.slug)} alt={spotlight.name}
+                  style={{ filter: `grayscale(${(malha.get(spotlight.id)?.value ?? 0) / 100})` }}
                   className="h-full w-full object-cover"
                   onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}/>
                 <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent"/>
@@ -122,6 +134,9 @@ export default function Planets() {
               </div>
 
               <div className="flex flex-col gap-4 px-4 py-4">
+                {malha.get(spotlight.id) && (
+                  <MalhaBar presence={malha.get(spotlight.id)!} />
+                )}
                 {spotlight.lore_short && (
                   <p className="text-sm leading-relaxed text-faint">{spotlight.lore_short}</p>
                 )}

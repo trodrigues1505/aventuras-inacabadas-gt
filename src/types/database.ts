@@ -63,6 +63,10 @@ export type Mission = {
   priority: Priority
   status: MissionStatus
   due_date: string | null
+  /** Hora local opcional do prazo (migration 003). Null = só a data. */
+  due_time?: string | null
+  /** Lembrete no navegador na data+hora do prazo (migration 003). */
+  reminder?: boolean | null
   reward: number
   completed_at: string | null
   estimated_minutes: number | null

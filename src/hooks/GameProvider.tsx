@@ -10,6 +10,7 @@ import {
 import { useAuth } from './AuthProvider'
 import { listExploredWorlds } from '../services/worldService'
 import { listMissions } from '../services/missionService'
+import { scheduleReminders } from '../lib/reminders'
 import type { Mission, World } from '../types/database'
 
 type GameValue = {
@@ -107,6 +108,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const dropMission = useCallback((id: string) => {
     setMissions((list) => list.filter((m) => m.id !== id))
   }, [])
+
+  // Lembretes locais: reagenda sempre que as missões mudam. Só
+  // dispara com o app aberto e permissão concedida em Configurações.
+  useEffect(() => scheduleReminders(missions), [missions])
 
   const value = useMemo<GameValue>(
     () => ({
