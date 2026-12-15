@@ -106,7 +106,7 @@ export const APPROACH: Record<ApproachKey, ApproachMeta> = {
   furtividade: { label: 'Furtividade', attr: 'agi', injuryPct: 20, risk: 'médio', reward: 'média', resource: 'pulsos' },
   exploracao:  { label: 'Exploração',  attr: 'per', injuryPct: 15, risk: 'baixo', reward: 'baixa', resource: 'pulsos' },
   pesquisa:    { label: 'Pesquisa',    attr: 'int', injuryPct: 10, risk: 'baixo', reward: 'baixa', resource: 'dados' },
-  negociacao:  { label: 'Negociação',  attr: 'inf', injuryPct: 10, risk: 'baixo', reward: 'baixa', resource: 'pulsos' },
+  negociacao:  { label: 'Negociação',  attr: 'car', injuryPct: 10, risk: 'baixo', reward: 'baixa', resource: 'pulsos' },
 }
 
 export const BRIDGE_APPROACH: Record<
@@ -115,7 +115,18 @@ export const BRIDGE_APPROACH: Record<
 > = {
   manobra:   { label: 'Manobra Evasiva',       attr: 'agi', risk: 'alto',  use: 'Fugir do perigo imediato.' },
   navegacao: { label: 'Navegação',             attr: 'per', risk: 'médio', use: 'Achar uma rota segura ou mais rápida.' },
-  pilotagem: { label: 'Pilotagem de Sistemas', attr: 'tec', risk: 'baixo', use: 'Estabilizar a nave e redistribuir energia.' },
+  pilotagem: { label: 'Pilotagem de Sistemas', attr: 'int', risk: 'baixo', use: 'Estabilizar a nave e redistribuir energia.' },
+}
+
+/**
+ * Atributo de uma abordagem já gravada no banco (jsonb). Desafios
+ * criados antes do alinhamento ao GDD guardam tec/inf; o atributo
+ * que vale é o da abordagem no catálogo atual.
+ */
+export function approachAttribute(key: string): AttributeKey | null {
+  if (key in APPROACH) return APPROACH[key as ApproachKey].attr
+  if (key in BRIDGE_APPROACH) return BRIDGE_APPROACH[key as BridgeApproachKey].attr
+  return null
 }
 
 export const RESOURCE_LABEL: Record<ResourceKey, string> = {

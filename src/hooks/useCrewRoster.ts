@@ -37,5 +37,5 @@ export function isInjuredNow(row: CrewAttributes | undefined, now = Date.now()):
 }
 
 export function attrValue(row: CrewAttributes | undefined, attr: AttributeKey): number {
-  return row ? row[attr] : 0
+  return row ? row.values[attr] : 0
 }

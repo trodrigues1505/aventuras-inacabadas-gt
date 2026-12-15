@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Compass, Crosshair, EyeOff, Handshake, Microscope, Swords, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { APPROACH } from '../../data/challenges'
+import { APPROACH, approachAttribute } from '../../data/challenges'
 import { ATTRIBUTE_LABEL } from '../../data/crew'
 import type { NodeState } from '../../services/expeditionRules'
 import type { ApproachKey, Trail, TrailNode } from '../../types/challenges'
@@ -145,7 +145,7 @@ export function TrailBoard({
           const selected = selectedId === n.id
           const isFinal = n.id === trail.final
           const isEntry = n.id === entry
-          const label = `${APPROACH[n.approach].label}, usa ${ATTRIBUTE_LABEL[n.attr]}${
+          const label = `${APPROACH[n.approach].label}, usa ${ATTRIBUTE_LABEL[approachAttribute(n.approach) ?? n.attr]}${
             isFinal ? ', destino' : isEntry ? ', entrada' : ''
           }, ${statusText(s)}`
           return (
@@ -204,7 +204,7 @@ export function TrailBoard({
                 className="fill-muted"
                 style={{ fontSize: 11, fontWeight: 500 }}
               >
-                {ATTRIBUTE_LABEL[n.attr]}
+                {ATTRIBUTE_LABEL[approachAttribute(n.approach) ?? n.attr]}
               </text>
               {(isFinal || isEntry) && (
                 <text

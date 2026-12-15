@@ -9,7 +9,7 @@ import { useGame } from '../../hooks/GameProvider'
 import { useToast } from '../../hooks/ToastProvider'
 import { attrValue, isAvailable, isInjuredNow, useCrewRoster } from '../../hooks/useCrewRoster'
 import { usePlayerRefresh } from '../../hooks/usePlayerRefresh'
-import { APPROACH, EXPEDITION_CONFIG, RESOURCE_LABEL } from '../../data/challenges'
+import { APPROACH, EXPEDITION_CONFIG, RESOURCE_LABEL, approachAttribute } from '../../data/challenges'
 import { ATTRIBUTE_LABEL, findCrew, type AttributeKey } from '../../data/crew'
 import { generateTrail } from '../../services/trailGenerator'
 import {
@@ -177,7 +177,7 @@ export function ExpeditionView({ c, gone }: { c: FieldChallenge; gone: boolean }
     if (!node || !running) return []
     const members = attempt.crew_ids.map((id) => {
       const row = roster.rows.find((r) => r.crew_id === id)
-      return { id, value: attrValue(row, node.attr as AttributeKey), injured: isInjuredNow(row, now) }
+      return { id, value: attrValue(row, approachAttribute(node.approach) ?? node.attr), injured: isInjuredNow(row, now) }
     })
     return members.map((m) => {
       const pool = poolSize(
@@ -214,7 +214,7 @@ export function ExpeditionView({ c, gone }: { c: FieldChallenge; gone: boolean }
   const canStart = !gone && !running && Boolean(trail) && teamOk && affordable && !waiting && !gate && busy === null
 
   const focusAttrs = useMemo(
-    () => (trail ? ([...new Set(trail.nodes.map((n) => n.attr))] as AttributeKey[]) : []),
+    () => (trail ? ([...new Set(trail.nodes.map((n) => approachAttribute(n.approach) ?? n.attr))] as AttributeKey[]) : []),
     [trail],
   )
 
@@ -562,7 +562,7 @@ export function ExpeditionView({ c, gone }: { c: FieldChallenge; gone: boolean }
                       <NodeIcon size={18} aria-hidden />
                     </span>
                     <span className="text-[14px] font-semibold text-text">{APPROACH[node.approach].label}</span>
-                    <span className="text-[12px] text-faint">usa {ATTRIBUTE_LABEL[node.attr]}</span>
+                    <span className="text-[12px] text-faint">usa {ATTRIBUTE_LABEL[approachAttribute(node.approach) ?? node.attr]}</span>
                     <Badge tone="neutral">exige {required} sucessos</Badge>
                     <Badge tone={injuryChancePct(node.approach) >= 25 ? 'bad' : 'ember'}>
                       {injuryChancePct(node.approach)}% de ferir o líder se falhar

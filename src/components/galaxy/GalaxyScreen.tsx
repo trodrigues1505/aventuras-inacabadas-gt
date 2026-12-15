@@ -107,7 +107,7 @@ export function GalaxyScreen({ playerXP }: GalaxyScreenProps) {
                 }}/>
             </div>
             <span className="text-[11px] font-medium" style={{ color: '#2DD4BF' }}>
-              {(nextRegion.xp_required - playerXP).toLocaleString()} XP
+              faltam {(nextRegion.xp_required - playerXP).toLocaleString()} XP
             </span>
           </div>
         )}

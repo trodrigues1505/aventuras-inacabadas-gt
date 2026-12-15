@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 import type { PlayerState } from '../types/database'
-import type { AttributeKey, CrewId } from '../data/crew'
+import { findCrew, normalizeCrewSheet, type AttributeKey, type CrewId, type CrewSheet } from '../data/crew'
 
 export async function setCrew(
   userId: string,
@@ -19,29 +19,8 @@ export async function setCrew(
 
 // ─── Fase 4 — Atributos ─────────────────────────────────────────
 
-/**
- * Ficha de atributos persistida de um tripulante (tabela `crew`,
- * uma linha por user_id + crew_id). Não confundir com CrewMember
- * (data/crew.ts), que é o dado estático de nome/role/perk/etc.
- */
-export type CrewAttributes = {
-  user_id: string
-  crew_id: CrewId
-  for: number
-  agi: number
-  tec: number
-  int: number
-  inf: number
-  per: number
-  for_xp: number
-  agi_xp: number
-  tec_xp: number
-  int_xp: number
-  inf_xp: number
-  per_xp: number
-  status: 'ok' | 'injured'
-  injured_until: string | null
-}
+/** Ficha alinhada ao GDD v4.1 (ver normalizeCrewSheet em data/crew.ts). */
+export type CrewAttributes = CrewSheet
 
 export async function listCrewAttributes(userId: string): Promise<CrewAttributes[]> {
   const { data, error } = await supabase
@@ -49,7 +28,11 @@ export async function listCrewAttributes(userId: string): Promise<CrewAttributes
     .select('*')
     .eq('user_id', userId)
   if (error) throw error
-  return (data ?? []) as CrewAttributes[]
+  // Linhas antigas (FOR/AGI/TÉC/INT/INF/PER) são convertidas na
+  // leitura; o merge não depende da migration 005 ter sido aplicada.
+  return ((data ?? []) as Record<string, unknown>[])
+    .map((row) => normalizeCrewSheet(row))
+    .filter((sheet): sheet is CrewSheet => sheet != null)
 }
 
 /**
@@ -101,14 +84,35 @@ export async function growCrewAttribute(
   // Record<string, never> (nenhuma função tipada), então o TS
   // infere os parâmetros/retorno de .rpc() incorretamente. Isso não
   // afeta a chamada em runtime.
-  const { data, error } = await (supabase.rpc as any)('grow_crew_attribute', {
-    p_user_id: userId,
-    p_crew_id: crewId,
-    p_attribute: attribute,
-    p_role: role,
-    p_base_points: basePoints,
-  })
-  if (error) throw error
+  const call = (attr: string) =>
+    (supabase.rpc as any)('grow_crew_attribute', {
+      p_user_id: userId,
+      p_crew_id: crewId,
+      p_attribute: attr,
+      p_role: role,
+      p_base_points: basePoints,
+    })
+
+  let { data, error } = await call(attribute)
+  if (error) {
+    // Banco ainda sem a migration 005: a RPC antiga não conhece
+    // vig/car (nem o principal novo de quem mudou). O crescimento
+    // do principal mora na coluna do principal antigo e a leitura
+    // converte (ver normalizeCrewSheet) — o valor retornado já é
+    // o valor interno do principal novo, pois as bases coincidem (5).
+    const member = findCrew(crewId)
+    const legacyAttr =
+      attribute === member?.mainAttribute
+        ? member.legacyMainAttribute
+        : attribute === 'vig'
+          ? 'tec'
+          : attribute === 'car'
+            ? 'inf'
+            : attribute
+    if (legacyAttr === attribute) throw error
+    ;({ data, error } = await call(legacyAttr))
+    if (error) throw error
+  }
   // A RPC retorna table(new_value int, leveled_up boolean) — o
   // client do Supabase entrega isso como array de 1 linha.
   const row = Array.isArray(data) ? data[0] : data

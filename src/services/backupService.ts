@@ -7,6 +7,7 @@ import {
   type BackupData,
   type BackupFile,
 } from '../lib/backup'
+import { normalizeCrewSheet, sheetToAlignedRow, sheetToLegacyRow } from '../data/crew'
 
 /**
  * Exportar/importar o registro do capitão (leva 3).
@@ -263,14 +264,23 @@ export async function importBackup(
   }
 
   // ── Tripulação (fichas voltam por cima das atuais)
+  // Backup antigo (FOR/AGI/TÉC/INT/INF/PER) é convertido para a
+  // ficha do GDD na importação; banco ainda sem a migration 005
+  // recebe a codificação legada equivalente.
   for (const c of d.crew) {
     if (typeof c.crew_id !== 'string') continue
-    const { id, user_id, ...sheet } = c
-    void id; void user_id
-    const { error } = await (supabase.from('crew') as any).upsert(
-      { ...sheet, user_id: userId },
+    const sheet = normalizeCrewSheet(c)
+    if (!sheet) continue
+    let { error } = await (supabase.from('crew') as any).upsert(
+      { ...sheetToAlignedRow(sheet), user_id: userId },
       { onConflict: 'user_id,crew_id' },
     )
+    if (error) {
+      ;({ error } = await (supabase.from('crew') as any).upsert(
+        { ...sheetToLegacyRow(sheet), user_id: userId },
+        { onConflict: 'user_id,crew_id' },
+      ))
+    }
     if (error) warnings.push(`Ficha de ${c.crew_id} não voltou: ${error.message}`)
   }
 

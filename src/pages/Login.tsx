@@ -143,7 +143,7 @@ function DemoPreview() {
         <div className="mt-5 grid gap-3 text-[13px] text-muted md:grid-cols-3">
           <p><strong className="text-text">Planetas</strong> — Varda, Thalassa, Zerion, Kestrel e Nyx agrupam suas missões por contexto, cada um com um traço que muda a recompensa.</p>
           <p><strong className="text-text">A Malha</strong> — enxame que padroniza o que ficou inacabado. Planeta parado acinzenta; uma missão pequena já afasta o enxame.</p>
-          <p><strong className="text-text">Tripulação e loja</strong> — seis tripulantes com bônus próprios, desafios com dados, conquistas e uma loja para gastar o que você ganha.</p>
+          <p><strong className="text-text">Tripulação e loja</strong> — seis tripulantes com fichas próprias, desafios com dados, conquistas e uma loja para gastar o que você ganha.</p>
         </div>
       </div>
     </section>
