@@ -262,7 +262,10 @@ export default function Dashboard() {
               <div className="w-full rounded-[10px] bg-raised px-3.5 py-3">
                 <div className="flex items-start gap-2">
                   <Sparkles size={13} className="mt-0.5 shrink-0 text-ember" aria-hidden />
-                  <p className="text-[12px] leading-relaxed text-muted">{crew.specialty}</p>
+                  <div>
+                    <p className="text-[12px] leading-relaxed text-muted">{crew.perk}</p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-faint">{crew.specialty}</p>
+                  </div>
                 </div>
               </div>
               <Link to="/tripulacao" className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-text transition-colors duration-150 hover:bg-raised">

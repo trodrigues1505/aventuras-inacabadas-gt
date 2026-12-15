@@ -245,14 +245,15 @@ function CrewCard({
           "{member.line}"
         </p>
 
-        {/* Especialidade (GDD v4.1: sem bônus passivo de posto) */}
+        {/* Bônus passivo (mantido por decisão do thiago, 15/dez/2026) + especialidade */}
         <div className="mt-4 flex items-start gap-2 rounded-[10px] bg-raised px-3.5 py-3">
           <Sparkles size={13} className="mt-0.5 shrink-0 text-ember" aria-hidden />
           <div>
             <p className="mb-0.5 text-[11px] font-medium text-faint uppercase tracking-wide">
-              Especialidade
+              Bônus passivo
             </p>
-            <p className="text-[12px] leading-relaxed text-muted">{member.specialty}</p>
+            <p className="text-[12px] leading-relaxed text-muted">{member.perk}</p>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-faint">{member.specialty}</p>
           </div>
         </div>
 
