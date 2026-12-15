@@ -1,11 +1,15 @@
+import type { Mission } from '../types/database'
+
 // ============================================================
 // Tripulação alinhada ao GDD v4.1 (decisão do thiago, 14/dez/2026)
 //
 // Postos e atributos fixos do GDD: Força, Agilidade, Vigor,
 // Intelecto, Percepção e Carisma, distribuição +3/+2/+1/0/0/−1.
-// Bônus passivo de posto NÃO existe mais (removido no GDD v3/v4):
-// o que o tripulante ativo muda é qual atributo cresce nas missões
-// e a ficha que ele leva para os desafios.
+// Bônus passivo de posto: o GDD v3/v4 tinha removido, mas o thiago
+// decidiu em 15/dez/2026 manter o bônus como era antes do
+// alinhamento (valores por personagem recuperados do código
+// pré-PR #4, sem alteração). Além do bônus, o tripulante ativo
+// define qual atributo cresce nas missões e a ficha dos desafios.
 //
 // Escala interna: valor = modificador + 2 (principal +3 → 5,
 // fraqueza −1 → 1). É a mesma escala que a ficha antiga já usava
@@ -15,6 +19,8 @@
 // ============================================================
 
 export type CrewId = 'iakop' | 'dani' | 'aadan' | 'connor' | 'kira' | 'blanche'
+
+export type Bonus = { xp: number; credits: number; note: string | null }
 
 export type AttributeKey = 'for' | 'agi' | 'vig' | 'int' | 'per' | 'car'
 
@@ -51,8 +57,10 @@ export type CrewMember = {
   role: string
   /** Fala curta, em primeira pessoa. É o que dá voz ao personagem. */
   line: string
-  /** Especialidade descrita ao jogador (sem bônus passivo — GDD v4.1). */
+  /** Especialidade descrita ao jogador (atributo principal do GDD). */
   specialty: string
+  /** Como o bônus passivo é descrito ao jogador, antes de escolher. */
+  perk: string
   accent: string
   /** Iniciais enquanto não houver retrato. */
   portrait: string
@@ -81,6 +89,7 @@ export const CREW: CrewMember[] = [
     role: 'Comandante',
     line: 'Tripulação a postos. A gente volta para casa — e volta junto.',
     specialty: 'Carisma +3. No posto, é o Carisma dele que cresce nas suas missões.',
+    perk: 'Toda missão concluída rende +3 créditos.',
     accent: 'bad',
     portrait: 'IA',
     mainAttribute: 'car',
@@ -93,6 +102,7 @@ export const CREW: CrewMember[] = [
     role: 'Engenheira-Chefe',
     line: 'Me mostra o sistema que eu desmonto, entendo e monto melhor.',
     specialty: 'Intelecto +3. No posto, é o Intelecto dela que cresce nas suas missões.',
+    perk: 'Missões de prioridade alta rendem +8 XP.',
     accent: 'ember',
     portrait: 'DA',
     mainAttribute: 'int',
@@ -105,6 +115,7 @@ export const CREW: CrewMember[] = [
     role: 'Oficial de Segurança',
     line: 'Pode deixar a porta comigo. Nada passa sem eu ver.',
     specialty: 'Força +3. No posto, é a Força dele que cresce nas suas missões.',
+    perk: 'Todo crédito recebido rende 20% a mais.',
     accent: 'azure',
     portrait: 'AA',
     mainAttribute: 'for',
@@ -117,6 +128,7 @@ export const CREW: CrewMember[] = [
     role: 'Piloto/Navegador',
     line: 'Me dá uma rota impossível que eu acho a fresta por onde passar.',
     specialty: 'Agilidade +3. No posto, é a Agilidade dele que cresce nas suas missões.',
+    perk: 'Concluir dentro do prazo rende +6 XP.',
     accent: 'good',
     portrait: 'CO',
     mainAttribute: 'agi',
@@ -129,6 +141,7 @@ export const CREW: CrewMember[] = [
     role: 'Médica de Bordo',
     line: 'Respira. A missão mais importante é a que te traz de volta.',
     specialty: 'Percepção +3. No posto, é a Percepção dela que cresce nas suas missões.',
+    perk: 'Todo XP de missão rende 15% a mais.',
     accent: 'violet',
     portrait: 'KI',
     mainAttribute: 'per',
@@ -141,6 +154,7 @@ export const CREW: CrewMember[] = [
     role: 'Oficial Científica',
     line: 'Todo planeta guarda uma pergunta. Eu coleciono as respostas.',
     specialty: 'Intelecto +3. No posto, é o Intelecto dela que cresce nas suas missões.',
+    perk: 'A primeira missão concluída em cada planeta rende +12 XP.',
     accent: 'cyan',
     portrait: 'BL',
     mainAttribute: 'int',
@@ -152,6 +166,78 @@ export const CREW: CrewMember[] = [
 export function findCrew(id: string | null): CrewMember | null {
   if (!id) return null
   return CREW.find((c) => c.id === id) ?? null
+}
+
+/**
+ * Calcula o acréscimo do tripulante ativo sobre uma conclusão
+ * (bônus passivo restaurado em 15/dez/2026 por decisão do thiago,
+ * com os mesmos valores e condições de antes do PR #4).
+ *
+ * Roda sobre a lista de missões que o cliente já tem em memória — o
+ * mesmo lugar onde o XP base é calculado. É falsificável por quem
+ * saiba abrir o DevTools; como só afeta o próprio progresso, e a
+ * RLS impede tocar no de outra pessoa, o risco fica contido.
+ */
+export function applyBonus(
+  crewId: string | null,
+  mission: Mission,
+  baseXp: number,
+  baseCredits: number,
+  allMissions: Mission[],
+  hoje: string,
+): Bonus {
+  const none: Bonus = { xp: 0, credits: 0, note: null }
+  const crew = findCrew(crewId)
+  if (!crew) return none
+
+  switch (crew.id) {
+    case 'dani':
+      return mission.priority === 'high'
+        ? { xp: 8, credits: 0, note: 'Dani abriu caminho.' }
+        : none
+
+    case 'aadan': {
+      const extra = Math.round(baseCredits * 0.2)
+      return extra > 0
+        ? { xp: 0, credits: extra, note: 'Aadan reaproveitou o excedente.' }
+        : none
+    }
+
+    case 'connor': {
+      if (!mission.due_date) return none
+      return mission.due_date >= hoje
+        ? { xp: 6, credits: 0, note: 'Connor registrou: dentro do prazo.' }
+        : none
+    }
+
+    case 'kira': {
+      const extra = Math.round(baseXp * 0.15)
+      return extra > 0
+        ? { xp: extra, credits: 0, note: 'Kira já tinha previsto.' }
+        : none
+    }
+
+    case 'blanche': {
+      if (!mission.world_id) return none
+      // "Primeira do planeta" olha as outras: a missão atual ainda
+      // consta como aberta na lista em memória neste instante.
+      const jaConcluida = allMissions.some(
+        (m) =>
+          m.world_id === mission.world_id &&
+          m.id !== mission.id &&
+          m.status === 'done',
+      )
+      return jaConcluida
+        ? none
+        : { xp: 12, credits: 0, note: 'Blanché pisou onde ninguém tinha pisado.' }
+    }
+
+    case 'iakop':
+      return { xp: 0, credits: 3, note: 'Iakop repassou o comunicado.' }
+
+    default:
+      return none
+  }
 }
 
 // ─── Ficha normalizada e conversão de dados antigos ────────────

@@ -9,7 +9,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 })
 const crew = await import(`data:text/javascript,${encodeURIComponent(outputText)}`)
-const { CREW, normalizeCrewSheet, sheetToAlignedRow, sheetToLegacyRow, formatModifier } = crew
+const { CREW, normalizeCrewSheet, sheetToAlignedRow, sheetToLegacyRow, formatModifier, applyBonus } = crew
 
 // Bases do GDD: distribuição +3/+2/+1/0/0/-1 e principal +3 em todos.
 for (const m of CREW) {
@@ -87,5 +87,22 @@ for (const row of oldBackup) {
   assert.equal(sheet.values[member.mainAttribute], 6, row.crew_id)
   assert.equal(sheet.xp[member.mainAttribute], 5, row.crew_id)
 }
+
+// Bônus passivo restaurado (decisão do thiago, 15/dez/2026): mesmos
+// valores e condições de antes do PR #4, por personagem.
+const hoje = '2026-12-15'
+const missao = (extra = {}) => ({ id: 'm1', priority: 'medium', due_date: null, world_id: null, status: 'todo', ...extra })
+assert.equal(applyBonus('dani', missao({ priority: 'high' }), 20, 20, [], hoje).xp, 8)
+assert.equal(applyBonus('dani', missao(), 20, 20, [], hoje).xp, 0)
+assert.equal(applyBonus('aadan', missao(), 20, 20, [], hoje).credits, 4) // 20% de 20
+assert.equal(applyBonus('connor', missao({ due_date: '2026-12-15' }), 20, 20, [], hoje).xp, 6)
+assert.equal(applyBonus('connor', missao({ due_date: '2026-12-14' }), 20, 20, [], hoje).xp, 0)
+assert.equal(applyBonus('kira', missao(), 20, 20, [], hoje).xp, 3) // 15% de 20
+assert.equal(applyBonus('blanche', missao({ world_id: 'w1' }), 20, 20, [], hoje).xp, 12)
+assert.equal(applyBonus('blanche', missao({ world_id: 'w1' }), 20, 20,
+  [{ id: 'm0', world_id: 'w1', status: 'done' }], hoje).xp, 0)
+assert.equal(applyBonus('iakop', missao(), 20, 20, [], hoje).credits, 3)
+assert.deepEqual(applyBonus(null, missao(), 20, 20, [], hoje), { xp: 0, credits: 0, note: null })
+for (const m of CREW) assert.ok(m.perk?.length > 0, `perk ${m.id}`)
 
 console.log('test-crew-gdd: todos os testes passaram')

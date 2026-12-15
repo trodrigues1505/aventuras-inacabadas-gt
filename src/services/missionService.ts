@@ -21,7 +21,7 @@ import {
   MISSION_TYPE_RESOURCE,
   getXpRequiredForLevel,
 } from '../data/gameConfig'
-import { findCrew } from '../data/crew'
+import { applyBonus, findCrew } from '../data/crew'
 import { EXPEDITION_CONFIG } from '../data/challenges'
 import { growCrewAttribute } from './crewService'
 
@@ -202,9 +202,7 @@ export function computeMissionReward(args: {
   allMissions: Mission[]
   hoje?: string
 }): MissionReward {
-  // crewId continua no parâmetro por compatibilidade dos chamadores;
-  // desde o alinhamento ao GDD ele não altera a recompensa.
-  const { mission, traitKey, planetAffected, allMissions } = args
+  const { mission, crewId, traitKey, planetAffected, allMissions } = args
   const hoje = args.hoje ?? localDateISO()
   const lines: RewardLine[] = []
 
@@ -222,8 +220,25 @@ export function computeMissionReward(args: {
     })
   }
 
-  // GDD v4.1: sem bônus passivo de posto — o tripulante ativo não
-  // altera XP/créditos da missão; ele cresce o atributo principal.
+  // Bônus passivo do tripulante ativo (mantido por decisão do
+  // thiago em 15/dez/2026, valores de antes do PR #4). Percentuais
+  // incidem sobre base + bônus de prazo, como sempre foi.
+  const bonus = applyBonus(
+    crewId,
+    mission as Mission,
+    baseXp + onTimeXp,
+    baseCredits + onTimeCredits,
+    allMissions,
+    hoje,
+  )
+  if (bonus.xp || bonus.credits) {
+    const parts = [
+      bonus.xp ? `+${bonus.xp} XP` : null,
+      bonus.credits ? `+${bonus.credits} créditos` : null,
+    ].filter(Boolean)
+    lines.push({ label: 'Tripulante ativo', detail: parts.join(' · ') })
+  }
+
   const planetBonus = applyPlanetBonus(traitKey, mission as Mission, hoje, allMissions)
   if (planetBonus.xp || planetBonus.credits) {
     const parts = [
@@ -233,8 +248,8 @@ export function computeMissionReward(args: {
     lines.push({ label: 'Traço do planeta', detail: parts.join(' · ') })
   }
 
-  const grossXp = baseXp + onTimeXp + planetBonus.xp
-  const credits = baseCredits + onTimeCredits + planetBonus.credits
+  const grossXp = baseXp + onTimeXp + bonus.xp + planetBonus.xp
+  const credits = baseCredits + onTimeCredits + bonus.credits + planetBonus.credits
   const xp = planetAffected
     ? Math.round(grossXp * (1 - EXPEDITION_CONFIG.planetAffectedXpPenalty))
     : grossXp
@@ -256,7 +271,7 @@ export function computeMissionReward(args: {
     credits,
     resourceKey,
     resourceAmount,
-    crewNote: null,
+    crewNote: bonus.note,
     planetNote: planetAffected
       ? [planetBonus.note, 'Planeta afetado: −15% de XP por enquanto.'].filter(Boolean).join(' · ')
       : planetBonus.note,
